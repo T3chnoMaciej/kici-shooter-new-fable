@@ -512,6 +512,12 @@ export interface PlayerCore {
   /** Ticks left of the current full-body emote (0 = none). Cancelled by moving/firing. */
   emoteT: number;
   emote: EmoteId | '';
+  /**
+   * Set (to the InputCmd.weapon value seen at that moment) when the sim / stepWeapons forces a weapon
+   * switch (rainbow cannon pickup, last herring thrown). While InputCmd.weapon still equals it, the
+   * stale wish is ignored; as soon as the client asks for another slot it resets to -1. -1 / undefined = none.
+   */
+  weaponLatch?: number;
 }
 
 /** A shot decided by stepPlayer. The sim resolves it (hits / projectile spawn); the client predicts cosmetics from it. */
