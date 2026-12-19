@@ -1,0 +1,26 @@
+/* Kici-Shooter 67 - shared UI theme tokens. Menus + HUD both build on these. */
+:root {
+  --paper: #fffaf0;
+  --paper-shade: #f3e9d6;
+  --ink: #2a2233;
+  --ink-soft: #5a5066;
+  --red: #e8413c;
+  --orange: #ff8a3c;
+  --yellow: #ffd23f;
+  --green: #59c46b;
+  --teal: #3fc1c0;
+  --blue: #4c8fe6;
+  --purple: #8b62d9;
+  --pink: #ff7eb6;
+  --brown: #b07a4a;
+  --cardboard: #c9a26b;
+  /* Storybook: rounded friendly display font + plain book text + "meme" fonts */
+  --font-display: 'Baloo 2', 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+  --font-book: 'Patrick Hand', 'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  --font-meme: 'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  --font-impact: 'Anton', Impact, 'Arial Narrow Bold', sans-serif;
+  --outline: 3px solid var(--ink);
+  --radius: 18px;
+  --shadow: 0 6px 0 var(--ink);
+  --shadow-sm: 0 3px 0 var(--ink);
+}

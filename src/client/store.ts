@@ -1,0 +1,229 @@
+/**
+ * Kici-Shooter 67 - persistent profile + settings (localStorage).
+ * Shared by menus, HUD and the game loop. No DOM besides localStorage.
+ */
+import type { ClassId, Cosmetics, EmoteId, Lang } from '../shared/types';
+import { EMOTES } from '../shared/types';
+import { levelFromXp } from '../shared/progression';
+import type { Quality } from './contracts';
+
+export type ActionId =
+  | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'walk' | 'fire' | 'alt' | 'reload' | 'ability'
+  | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'lastWeapon' | 'emoteWheel' | 'emote67'
+  | 'chat' | 'scoreboard' | 'camera' | 'cats' | 'pause';
+
+/** KeyboardEvent.code values, or 'Mouse0' / 'Mouse1' / 'Mouse2'. */
+export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
+  forward: ['KeyW', 'ArrowUp'],
+  back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  jump: ['Space'],
+  crouch: ['ControlLeft', 'KeyC'],
+  walk: ['ShiftLeft'],
+  fire: ['Mouse0'],
+  alt: ['Mouse2'],
+  reload: ['KeyR'],
+  ability: ['KeyE', 'KeyQ'],
+  slot1: ['Digit1'],
+  slot2: ['Digit2'],
+  slot3: ['Digit3'],
+  slot4: ['Digit4', 'KeyG'],
+  slot5: ['Digit5', 'KeyX'],
+  slot6: ['Digit6'],
+  lastWeapon: ['KeyF'],
+  emoteWheel: ['KeyB'],
+  emote67: ['KeyT'],
+  chat: ['Enter', 'KeyY'],
+  scoreboard: ['Tab'],
+  camera: ['KeyV'],
+  cats: ['KeyM'],
+  pause: ['Escape', 'KeyP'],
+};
+
+export interface Settings {
+  lang: Lang;
+  /** Mouse sensitivity (1 = default). */
+  sensitivity: number;
+  /** Extra sensitivity multiplier while scoped. */
+  zoomSensitivity: number;
+  invertY: boolean;
+  fov: number; // degrees, 70..110
+  quality: Quality | 'auto';
+  /** Render resolution scale 0.5..1 (of device pixels, capped). */
+  renderScale: number;
+  shadows: boolean;
+  outlines: boolean;
+  showFps: boolean;
+  master: number; // 0..1
+  sfx: number;
+  music: number;
+  voice: number;
+  /** Start matches in third person. */
+  thirdPerson: boolean;
+  crosshair: 'dynamic' | 'dot' | 'cross' | 'paw';
+  crosshairColor: string;
+  /** Screen shake / flashing meme overlays intensity 0..1 (accessibility). */
+  chaos: number;
+  viewBob: boolean;
+  bindings: Record<ActionId, string[]>;
+}
+
+export interface LocalRecord {
+  name: string;
+  bot: boolean;
+  kills: number;
+  deaths: number;
+  wins: number;
+  matches: number;
+  score: number;
+}
+
+export interface ProfileStats {
+  matches: number;
+  wins: number;
+  kills: number;
+  deaths: number;
+  headshots: number;
+  bestStreak: number;
+  true67: number;
+  poopKills: number;
+  fishKills: number;
+  meleeKills: number;
+  damage: number;
+  score: number;
+  playS: number;
+}
+
+export interface Profile {
+  profileId: string;
+  name: string;
+  xp: number;
+  classId: ClassId;
+  cosmetics: Cosmetics;
+  /** Emotes assigned to the 8 wheel slots. */
+  wheel: EmoteId[];
+  stats: ProfileStats;
+  /** Kills per class id (mastery). */
+  classKills: Partial<Record<ClassId, number>>;
+  /** Local (offline) leaderboard keyed by player name. */
+  local: Record<string, LocalRecord>;
+  lastServer: string;
+  seenHowTo: boolean;
+  /** Offline setup remembered between sessions. */
+  lastOffline: { mapId: string; bots: number; botLevel: 'kociak' | 'dachowiec' | 'sigma' };
+}
+
+const SETTINGS_KEY = 'kici67.settings.v1';
+const PROFILE_KEY = 'kici67.profile.v1';
+
+function uuid(): string {
+  const c = globalThis.crypto;
+  if (c && 'randomUUID' in c) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+function detectLang(): Lang {
+  const l = (globalThis.navigator?.language ?? 'pl').toLowerCase();
+  return l.startsWith('pl') ? 'pl' : 'en';
+}
+
+export function defaultSettings(): Settings {
+  return {
+    lang: detectLang(),
+    sensitivity: 1,
+    zoomSensitivity: 1,
+    invertY: false,
+    fov: 90,
+    quality: 'auto',
+    renderScale: 1,
+    shadows: true,
+    outlines: true,
+    showFps: false,
+    master: 0.8,
+    sfx: 0.9,
+    music: 0.55,
+    voice: 1,
+    thirdPerson: false,
+    crosshair: 'dynamic',
+    crosshairColor: '#ffffff',
+    chaos: 1,
+    viewBob: true,
+    bindings: structuredClone(DEFAULT_BINDINGS),
+  };
+}
+
+const DEFAULT_NAMES = ['Mruczek', 'Puszek', 'Filutek', 'Kluska', 'Pączek', 'Pierożek', 'Kotlet', 'Bigos', 'Ogórek', 'Rosół'];
+
+export function defaultProfile(): Profile {
+  return {
+    profileId: uuid(),
+    name: DEFAULT_NAMES[Math.floor(Math.random() * DEFAULT_NAMES.length)] + (10 + Math.floor(Math.random() * 90)),
+    xp: 0,
+    classId: 'psotka',
+    cosmetics: { hat: 'none', skin: 'default', title: 'kociak' },
+    wheel: [...EMOTES],
+    stats: { matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0, bestStreak: 0, true67: 0, poopKills: 0, fishKills: 0, meleeKills: 0, damage: 0, score: 0, playS: 0 },
+    classKills: {},
+    local: {},
+    lastServer: '',
+    seenHowTo: false,
+    lastOffline: { mapId: '', bots: 8, botLevel: 'dachowiec' },
+  };
+}
+
+function read<T>(key: string): Partial<T> | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    return raw ? (JSON.parse(raw) as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full / unavailable - progress just is not persisted */
+  }
+}
+
+export function loadSettings(): Settings {
+  const d = defaultSettings();
+  const s = read<Settings>(SETTINGS_KEY);
+  if (!s) return d;
+  const out = { ...d, ...s } as Settings;
+  out.bindings = { ...d.bindings, ...(s.bindings ?? {}) };
+  return out;
+}
+
+export function saveSettings(s: Settings): void {
+  write(SETTINGS_KEY, s);
+}
+
+export function loadProfile(): Profile {
+  const d = defaultProfile();
+  const p = read<Profile>(PROFILE_KEY);
+  if (!p) {
+    write(PROFILE_KEY, d);
+    return d;
+  }
+  const out = { ...d, ...p } as Profile;
+  out.stats = { ...d.stats, ...(p.stats ?? {}) };
+  out.cosmetics = { ...d.cosmetics, ...(p.cosmetics ?? {}) };
+  out.lastOffline = { ...d.lastOffline, ...(p.lastOffline ?? {}) };
+  if (!Array.isArray(out.wheel) || out.wheel.length !== 8) out.wheel = [...EMOTES];
+  return out;
+}
+
+export function saveProfile(p: Profile): void {
+  write(PROFILE_KEY, p);
+}
+
+export function profileLevel(p: Profile): number {
+  return levelFromXp(p.xp).level;
+}

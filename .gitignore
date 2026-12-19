@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-server/
+release/
+data/
+*.log
+.DS_Store
+test-results/
+.vite/

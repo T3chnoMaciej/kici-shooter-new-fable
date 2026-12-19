@@ -1,0 +1,38 @@
+{
+  "name": "kici-shooter-67",
+  "version": "1.0.0",
+  "description": "Kici-Shooter 67 - a storybook cat arena shooter. SIX SEVEN!",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "tsx watch src/server/index.ts",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --target=node18 --outfile=dist-server/server.cjs",
+    "start": "node dist-server/server.cjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "desktop": "electron ."
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/comic-neue": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
