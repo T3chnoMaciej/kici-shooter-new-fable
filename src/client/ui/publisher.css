@@ -69,6 +69,7 @@
   border: 1px solid #23232a;
   border-radius: 0.75em;
   padding: 0.5em 0.85em 0.48em;
+  text-decoration: none;
 }
 .pwp-chip-label {
   font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;

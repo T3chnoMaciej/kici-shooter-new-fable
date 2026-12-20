@@ -297,6 +297,7 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
         (sess) => {
           if (disposed || my !== attempt) return;
           saveToken(base, sess);
+          window.dispatchEvent(new Event('kici-auth')); // main.ts pulls the account's profile
           viewWait(url, my);
           openSocket(url, sess.token, my);
         },

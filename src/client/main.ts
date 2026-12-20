@@ -14,7 +14,7 @@ import { Engine } from './engine';
 import { Game } from './game';
 import { registerStrings, setLang, t } from './i18n';
 import { Input } from './input';
-import { PUBLIC_SERVER_URL, httpBase, loadToken } from './net/auth';
+import { PUBLIC_SERVER_URL, httpBase, loadToken, syncProfile } from './net/auth';
 import { connectOnline, createOfflineClient } from './net/game-client';
 import { MenuBackdrop, mountCatPreview } from './preview';
 import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile, type Settings } from './store';
@@ -128,6 +128,33 @@ function boot(): void {
     void beginMatch(client);
   };
 
+  // --- account progress: the account server keeps the profile, this device keeps a working copy ----
+  const accountBase = httpBase(defaultServerUrl());
+  let pushTimer = 0;
+  const pushProfile = (): void => {
+    const sess = loadToken(accountBase);
+    if (!sess) return;
+    window.clearTimeout(pushTimer);
+    pushTimer = window.setTimeout(() => void syncProfile(accountBase, sess.token, profile), 1500);
+  };
+  const pullProfile = async (): Promise<void> => {
+    const sess = loadToken(accountBase);
+    if (!sess) return;
+    const r = await syncProfile(accountBase, sess.token);
+    if (!r) return;
+    const remote = r.profile as Partial<Profile> | null;
+    // ponytail: whole copy with more xp wins (offline progress beats an older server copy), no per-field merge
+    if (remote && typeof remote.xp === 'number' && remote.xp >= profile.xp) {
+      profile = { ...profile, ...remote, stats: { ...profile.stats, ...(remote.stats ?? {}) }, cosmetics: { ...profile.cosmetics, ...(remote.cosmetics ?? {}) } };
+    }
+    profile.name = r.name; // the account owns the nick
+    saveProfile(profile);
+    pushProfile();
+    window.dispatchEvent(new Event('kici-profile'));
+  };
+  window.addEventListener('kici-auth', () => void pullProfile());
+  void pullProfile();
+
   const menus = createMenus(document.getElementById('menu-root')!, {
     audio,
     getProfile: () => profile,
@@ -135,6 +162,7 @@ function boot(): void {
     saveProfile: (p) => {
       profile = p;
       saveProfile(p);
+      pushProfile();
     },
     saveSettings: (s) => {
       settings = s;
@@ -193,6 +221,7 @@ function boot(): void {
     saveProfile: (p) => {
       profile = p;
       saveProfile(p);
+      pushProfile();
     },
     onExit: (reason) => showMenu(reason),
   });

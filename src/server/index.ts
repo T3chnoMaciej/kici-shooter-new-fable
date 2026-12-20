@@ -50,6 +50,7 @@ const SAVE_DEBOUNCE_MS = 1500;
 const MAX_ACCOUNTS = 10;
 const AUTH_POSTS_PER_MINUTE = 12;
 const MAX_BODY_BYTES = 4096;
+const MAX_PROFILE_BYTES = 256 * 1024;
 /** A client that lets this much data pile up unsent is dropped. */
 const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 const SLOW_BUFFERED_BYTES = 512 * 1024;
@@ -448,13 +449,13 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     });
   };
 
-  const readBody = (req: http.IncomingMessage): Promise<Record<string, unknown> | null> =>
+  const readBody = (req: http.IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown> | null> =>
     new Promise((resolve) => {
       const chunks: Buffer[] = [];
       let size = 0;
       req.on('data', (c: Buffer) => {
         size += c.length;
-        if (size > MAX_BODY_BYTES) {
+        if (size > maxBytes) {
           resolve(null);
           req.destroy();
         } else chunks.push(c);
@@ -473,6 +474,21 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
   const onAuth = async (req: http.IncomingMessage, res: http.ServerResponse, pathname: string, method: string): Promise<void> => {
     if (pathname === '/api/auth/config' && (method === 'GET' || method === 'HEAD')) {
       sendJson(res, 200, { required: accountsOn, sitekey: captchaSitekey, slots: accountsOn ? accounts.slots : 0, max: accounts.max }, method === 'HEAD');
+      return;
+    }
+    if (pathname === '/api/auth/profile' && method === 'POST' && accountsOn) {
+      // Account progress: { token } reads the saved profile, { token, profile } saves it first.
+      // ponytail: last write wins, the client picks the copy with more xp. Per-field merge if two devices ever fight.
+      const body = await readBody(req, MAX_PROFILE_BYTES);
+      const name = body ? accounts.verify(body.token) : null;
+      if (!body || !name) {
+        sendJson(res, 401, { error: 'auth', msg: 'Zaloguj się, kotku. Bez konta nie wpuszczamy.' }, false);
+        return;
+      }
+      const key = 'profile-' + Accounts.profileId(name);
+      const mine = typeof body.profile === 'object' && body.profile !== null ? body.profile : null;
+      if (mine) await store.write(key, JSON.stringify(mine));
+      sendJson(res, 200, { name, profile: mine ?? (await store.read(key)) ?? null }, false);
       return;
     }
     const action = pathname === '/api/auth/register' ? 'register' : pathname === '/api/auth/login' ? 'login' : '';

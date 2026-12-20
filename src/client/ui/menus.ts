@@ -187,6 +187,10 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
   onLangChange(() => {
     if (open && cur) show(cur.id, false);
   });
+  // the account's profile arrived: redraw the cover (only there, other screens may be mid-flow)
+  window.addEventListener('kici-profile', () => {
+    if (open && cur && cur.id === 'main') show('main', false);
+  });
 
   const clearLoading = (): void => {
     loadingEl?.remove();

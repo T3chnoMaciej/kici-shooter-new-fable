@@ -267,7 +267,7 @@ export function mainScreen(ctx: ScreenCtx): Screen {
     'footer',
     { class: 'ksm-cover-foot' },
     series,
-    h('span', { class: 'ksm-plewapol pwp-chip', title: t('m.plewapol.title') }, h('span', { class: 'pwp-chip-label', text: t('m.plewapol') }), publisherMark('sm')),
+    h('a', { class: 'ksm-plewapol pwp-chip', title: t('m.plewapol.title'), attrs: { href: 'https://plewapol-oswiecim.vercel.app/', target: '_blank', rel: 'noopener' } }, h('span', { class: 'pwp-chip-label', text: t('m.plewapol') }), publisherMark('sm')),
   );
 
   // --- cover ------------------------------------------------------------------
