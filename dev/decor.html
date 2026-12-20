@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - decor + meme poster harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #f3e9d6; color: #2a2233; font-family: 'Baloo 2', 'Trebuchet MS', sans-serif; overflow: hidden; }
+      #sheet { display: grid; gap: 10px; padding: 10px; box-sizing: border-box; height: 100%; justify-content: center; align-content: center; }
+      #sheet .cell { display: flex; flex-direction: column; align-items: center; min-height: 0; }
+      #sheet canvas { height: 100%; min-height: 0; aspect-ratio: 512 / 666; box-shadow: 0 3px 0 #2a2233; }
+      #sheet .cap { font-size: 13px; font-weight: 800; line-height: 16px; }
+      #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #info { position: fixed; left: 8px; top: 6px; font-size: 14px; font-weight: 800; background: #fffaf0; border: 2px solid #2a2233; border-radius: 10px; padding: 2px 10px; z-index: 5; white-space: pre; }
+      .tag { position: fixed; transform: translate(-50%, 0); font-size: 13px; font-weight: 800; background: #fffaf0; border: 2px solid #2a2233; border-radius: 9px; padding: 0 7px; white-space: nowrap; z-index: 4; }
+      #help { position: fixed; right: 8px; top: 6px; font-size: 12px; z-index: 5; background: #fffaf0cc; padding: 2px 8px; border-radius: 8px; }
+      #help a { color: #4c8fe6; font-weight: 800; margin-left: 6px; }
+    </style>
+  </head>
+  <body>
+    <div id="info"></div>
+    <div id="help">
+      <a href="?mode=posters&page=1">posters 1</a><a href="?mode=posters&page=2">2</a><a href="?mode=posters&page=3">3</a>
+      <a href="?mode=props&page=1">props 1</a><a href="?mode=props&page=2">2</a><a href="?mode=props&page=3">3</a>
+      <a href="?mode=scene">scene</a>
+    </div>
+    <script type="module">
+      /*
+       * Dev harness for src/client/render/decor.ts + memes.ts
+       *   ?mode=posters&page=1|2|3[&per=8]   contact sheet of the meme posters (flat canvases)
+       *   ?poster=<id>                       one poster at full size (512 x 666)
+       *   ?mode=props&page=1|2|3[&fit=0]     grid of every decor kind (normalised size unless fit=0)
+       *   ?kind=<kind>[&param=..&color=ff00aa&scale=1&az=35&el=18&dist=1&t=2&q=high]   single prop close-up
+       *   ?mode=scene                        a little diorama with many props at true scale (budget check)
+       */
+      import * as THREE from 'three';
+      import { createDecor } from '/src/client/render/decor.ts';
+      import { POSTER_IDS, getPosterCanvas } from '/src/client/render/memes.ts';
+      import { fontsLoaded } from '/src/client/render/decor-draw.ts';
+      import { setOutlinesEnabled } from '/src/client/render/toon.ts';
+
+      const q = new URLSearchParams(location.search);
+      const info = document.getElementById('info');
+      const quality = q.get('q') || 'high';
+
+      const KINDS = [
+        ['poster', '67'], ['sign', 'Kuweta 67 m'], ['cloud'], ['tree'], ['bush'], ['flower'], ['lamp'], ['balloon'], ['bunting'], ['star'],
+        ['planet'], ['rocket'], ['ufo'], ['yarnball'], ['fishbone'], ['teddy'], ['duck'], ['crayon'], ['ball'], ['pawprints'],
+        ['rug', 'road'], ['window', 'day'], ['clock'], ['plant'], ['mouse'], ['butterfly'], ['litterbox'], ['cactus'], ['swing'], ['carousel'],
+      ];
+      const FLOATERS = new Set(['cloud', 'star', 'planet', 'ufo', 'butterfly']);
+      const WALL = new Set(['poster', 'window', 'clock']);
+
+      await fontsLoaded();
+
+      if (q.get('poster') !== null || q.get('mode') === 'posters') {
+        info.style.display = 'none';
+        const sheet = document.createElement('div');
+        sheet.id = 'sheet';
+        document.body.appendChild(sheet);
+        let ids;
+        if (q.get('poster') !== null) {
+          ids = [q.get('poster')];
+          sheet.style.gridTemplateColumns = 'auto';
+          sheet.style.gridTemplateRows = '100%';
+        } else {
+          const per = Number(q.get('per') || 8);
+          const page = Number(q.get('page') || 1);
+          ids = POSTER_IDS.concat(['nieznany_plakat']).slice((page - 1) * per, page * per);
+          const cols = Math.ceil(per / 2);
+          sheet.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+          sheet.style.gridTemplateRows = 'repeat(2, calc(50% - 5px))';
+        }
+        for (const id of ids) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          const cv = getPosterCanvas(id);
+          cell.appendChild(cv);
+          const cap = document.createElement('div');
+          cap.className = 'cap';
+          cap.textContent = id;
+          cell.appendChild(cap);
+          sheet.appendChild(cell);
+        }
+        window.__ready = true;
+      } else {
+        // ------------------------------------------------------------------ 3D
+        const canvas = document.createElement('canvas');
+        canvas.id = 'gl';
+        document.body.appendChild(canvas);
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(1);
+        renderer.setSize(innerWidth, innerHeight, false);
+        renderer.shadowMap.enabled = q.get('shadow') !== '0';
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        const dark = q.get('bg') === 'space';
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(dark ? 0x1d2148 : 0xfffaf0);
+        scene.fog = new THREE.Fog(dark ? 0x1d2148 : 0xfffaf0, 60, 160);
+        // lighting = defaultTheme() of src/shared/maps/kit.ts
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xe8d8c0, 1.15);
+        scene.add(hemi);
+        const sun = new THREE.DirectionalLight(0xfff4dc, 1.6);
+        sun.position.set(0.5, 1, 0.35).multiplyScalar(40);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        const sc = sun.shadow.camera;
+        sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 120;
+        sun.shadow.bias = -0.0005;
+        sun.shadow.normalBias = 0.04;
+        scene.add(sun);
+        if (quality === 'low') setOutlinesEnabled(false);
+
+        const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 400);
+        const floorMat = new THREE.MeshToonMaterial({ color: dark ? 0x8f94b8 : 0xf6ecd8 });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+        const wallMat = new THREE.MeshToonMaterial({ color: 0xcfe6f2 });
+
+        const instances = [];
+        const tags = [];
+        const tmpBox = new THREE.Box3();
+        const tmpV = new THREE.Vector3();
+
+        function countTris(obj) {
+          let tris = 0, meshes = 0;
+          obj.traverse((o) => {
+            if (o.isMesh || o.isSprite) {
+              meshes++;
+              const g = o.geometry;
+              if (g) tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+            }
+          });
+          return { tris, meshes };
+        }
+        function setShadows(obj) {
+          obj.traverse((o) => {
+            if (o.isMesh && o.name !== 'outline' && !o.material.transparent && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true; }
+          });
+        }
+        function addTag(text, pos) {
+          const el = document.createElement('div');
+          el.className = 'tag';
+          el.textContent = text;
+          document.body.appendChild(el);
+          tags.push({ el, pos: pos.clone() });
+        }
+        function refCat(x, z) {
+          // 1.5 m "cat" for scale
+          const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.9, 4, 10), new THREE.MeshToonMaterial({ color: 0xf4a259 }));
+          m.position.set(x, 0.75, z);
+          m.castShadow = true;
+          scene.add(m);
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 6), m.material);
+          ear.position.set(-0.16, 0.78, 0); m.add(ear);
+          const ear2 = ear.clone(); ear2.position.x = 0.16; m.add(ear2);
+          return m;
+        }
+        function spawn(kind, param, x, z, opts = {}) {
+          const baseY = opts.y ?? (FLOATERS.has(kind) ? 3 : WALL.has(kind) ? 2.2 : 0);
+          const d = { kind, pos: [x, baseY, z], ...(param !== undefined && param !== null ? { param } : {}) };
+          if (opts.yaw !== undefined) d.yaw = opts.yaw;
+          if (opts.scale !== undefined) d.scale = opts.scale;
+          if (opts.color !== undefined) d.color = opts.color;
+          if (kind === 'bunting') d.pos2 = opts.pos2 ?? [x + 6, baseY + 0.3, z];
+          if (kind === 'bunting' && opts.y === undefined) d.pos[1] = 3;
+          const inst = createDecor(d, quality);
+          if (!inst) { console.error('createDecor returned null for', kind); return null; }
+          scene.add(inst.object);
+          setShadows(inst.object);
+          instances.push(inst);
+          return inst;
+        }
+
+        let focus = new THREE.Vector3(0, 1.5, 0);
+        let camDist = 12;
+        const az = Number(q.get('az') ?? 28) * Math.PI / 180;
+        const el = Number(q.get('el') ?? 16) * Math.PI / 180;
+        let single = null;
+
+        if (q.get('kind')) {
+          const kind = q.get('kind');
+          const def = KINDS.find((k) => k[0] === kind) || [kind];
+          const param = q.get('param') ?? def[1];
+          const opts = {};
+          if (q.get('color')) opts.color = parseInt(q.get('color'), 16);
+          if (q.get('scale')) opts.scale = Number(q.get('scale'));
+          if (q.get('yaw')) opts.yaw = Number(q.get('yaw')) * Math.PI / 180;
+          if (q.get('y')) opts.y = Number(q.get('y'));
+          if (WALL.has(kind)) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(14, 8, 0.4), wallMat);
+            wall.position.set(0, 4, -0.2);
+            wall.receiveShadow = true;
+            scene.add(wall);
+          }
+          single = spawn(kind, param, 0, 0, opts);
+          single.object.updateMatrixWorld(true);
+          tmpBox.setFromObject(single.object);
+          tmpBox.getCenter(focus);
+          const size = tmpBox.getSize(tmpV);
+          camDist = Math.max(size.x, size.y, size.z) * 1.9 * Number(q.get('dist') ?? 1) + 1.5;
+          if (q.get('cat') !== '0') refCat(tmpBox.max.x + 0.9, tmpBox.max.z > 0.5 ? 0 : 0.8);
+          const c = countTris(single.object);
+          single.stats = `${kind}${param ? ' [' + param + ']' : ''}  size ${size.x.toFixed(2)} x ${size.y.toFixed(2)} x ${size.z.toFixed(2)} m  meshes ${c.meshes}  tris ${c.tris}  animated ${single.animated}`;
+        } else if (q.get('mode') === 'scene') {
+          // diorama at true scale
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(44, 9, 0.4), wallMat);
+          wall.position.set(0, 4.5, -12.2);
+          wall.receiveShadow = true;
+          scene.add(wall);
+          let px = -19;
+          for (const id of ['67', 'rodzic_1000', 'nie', 'this_is_fine', 'sigma', 'chonk_chart']) { spawn('poster', id, px, -11.98, { y: 2.3 }); px += 2.6; }
+          spawn('window', 'day', 0.5, -11.98, { y: 3.2 });
+          spawn('clock', null, 4.2, -11.98, { y: 3.6 });
+          spawn('window', 'night', 8, -11.98, { y: 3.2 });
+          for (const id of ['loading_cat', 'wanted', 'teczowy_sledz', 'keep_calm']) { spawn('poster', id, px + 16.5, -11.98, { y: 2.3 }); px += 2.6; }
+          spawn('rug', 'road', 0, 0);
+          spawn('rug', 'round', -11, 3, {});
+          spawn('rug', 'hearts', 11, 4, {});
+          spawn('rug', 'stripes', -2, 8, { yaw: 0.2 });
+          spawn('teddy', null, -8, -7, { yaw: 0.4 });
+          spawn('rocket', null, 14, -7);
+          spawn('plant', null, -16, -9);
+          spawn('lamp', null, -12.5, -9.5);
+          spawn('lamp', 'street', 18, 2);
+          spawn('duck', null, -5, 3, { yaw: 0.6 });
+          spawn('ball', null, 4, 4);
+          spawn('yarnball', null, 1, 6);
+          spawn('crayon', null, -8, 6, { yaw: 0.5 });
+          spawn('crayon', 'stand', -14, -2);
+          spawn('litterbox', null, 9, -8, { yaw: -0.3 });
+          spawn('cactus', null, 5, -9.5);
+          spawn('sign', 'Kuweta 67 m', 6, 8, { yaw: -0.3 });
+          spawn('tree', null, -18, 6);
+          spawn('bush', null, -15, 8);
+          spawn('bush', null, -19.5, 2);
+          for (let i = 0; i < 7; i++) spawn('flower', null, -17 + i * 1.1, 10 + (i % 2), {});
+          spawn('swing', null, 16, 9, { yaw: -0.5 });
+          spawn('carousel', null, 10, 12);
+          spawn('mouse', null, 0, 2);
+          spawn('mouse', null, -10, 9);
+          spawn('butterfly', null, -16, 9, { y: 2 });
+          spawn('butterfly', null, -14, 7, { y: 2.6 });
+          spawn('fishbone', null, 3, 10, { yaw: 0.4 });
+          spawn('pawprints', null, -3, 12, { yaw: 0.6 });
+          spawn('pawprints', null, 7, 1, { yaw: -1.2 });
+          spawn('balloon', null, 19, -4);
+          spawn('balloon', null, 20, -5);
+          spawn('balloon', null, -20, -6);
+          spawn('bunting', null, -20, 0, { y: 7.2, pos2: [0, 7.6, -11.6] });
+          spawn('bunting', null, 0, 0, { y: 7.6, pos2: [20, 7.2, -11.6] });
+          for (let i = 0; i < 5; i++) spawn('cloud', null, -18 + i * 9, -4 + (i % 2) * 6, { y: 12 + (i % 3) });
+          spawn('star', null, -6, -3, { y: 9 });
+          spawn('star', null, 6, 2, { y: 10 });
+          spawn('planet', null, -24, -18, { y: 14 });
+          spawn('ufo', null, 22, 12, { y: 8 });
+          refCat(-1, 3.5);
+          focus.set(0, 3, -1);
+          camDist = 46;
+        } else {
+          // props grid
+          const page = Number(q.get('page') || 1);
+          const fit = q.get('fit') !== '0';
+          const list = KINDS.slice((page - 1) * 10, page * 10);
+          const cell = 8.5;
+          list.forEach(([kind, param], i) => {
+            const col = i % 5, row = Math.floor(i / 5);
+            const x = (col - 2) * cell, z = row * 9 - 4.5;
+            if (WALL.has(kind)) {
+              const wall = new THREE.Mesh(new THREE.BoxGeometry(5, 5.4, 0.3), wallMat);
+              wall.position.set(x, 2.7, z - 0.15);
+              wall.receiveShadow = true; wall.castShadow = true;
+              scene.add(wall);
+            }
+            const inst = spawn(kind, param, x, z, {});
+            if (!inst) return;
+            inst.object.updateMatrixWorld(true);
+            tmpBox.setFromObject(inst.object);
+            const size = tmpBox.getSize(new THREE.Vector3());
+            const big = Math.max(size.x, size.y, size.z);
+            if (fit && !WALL.has(kind) && (big > 5.2 || big < 2.4)) {
+              // normalise: rebuild with a scale so that everything is readable on the sheet
+              scene.remove(inst.object);
+              instances.pop();
+              inst.dispose?.();
+              const s = (big > 5.2 ? 5.2 : 2.4) / big;
+              const n = spawn(kind, param, x, z, { scale: s, pos2: [x + 6 * s, 3.3, z] });
+              n.shown = s;
+            }
+            const c = countTris(inst.object);
+            addTag(`${kind}${param ? ' [' + param + ']' : ''} ${size.x.toFixed(1)}x${size.y.toFixed(1)}x${size.z.toFixed(1)}m ${c.meshes}dc ${c.tris}t${inst.animated ? ' anim' : ''}`, new THREE.Vector3(x, -0.15, z + 2.6));
+          });
+          focus.set(0, 1.6, 1.5);
+          camDist = 40;
+          refCat(-20.5, 6);
+        }
+
+        const elA = q.get('el') !== null ? el : (single ? el : 30 * Math.PI / 180);
+        const azA = q.get('az') !== null ? az : (single ? az : 0);
+        camera.position.set(focus.x + Math.sin(azA) * Math.cos(elA) * camDist, focus.y + Math.sin(elA) * camDist, focus.z + Math.cos(azA) * Math.cos(elA) * camDist);
+        camera.lookAt(focus);
+        sun.target.position.copy(focus);
+        scene.add(sun.target);
+        sun.position.copy(focus).add(new THREE.Vector3(0.5, 1, 0.35).multiplyScalar(50));
+
+        const t0 = Number(q.get('t') ?? 1.3);
+        let frames = 0;
+        let last = performance.now();
+        let time = t0;
+        // settle animated decor at the requested time
+        for (const inst of instances) if (inst.animated && inst.update) { for (let k = 0; k < 20; k++) inst.update(t0 / 20, (t0 * (k + 1)) / 20); }
+        const frozen = q.get('freeze') === '1';
+        function frame() {
+          const now = performance.now();
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          if (!frozen) {
+            time += dt;
+            for (const inst of instances) if (inst.animated && inst.update) inst.update(dt, time);
+          }
+          renderer.render(scene, camera);
+          const r = renderer.info.render;
+          info.textContent = `draw calls ${r.calls}   triangles ${r.triangles}   geometries ${renderer.info.memory.geometries}  textures ${renderer.info.memory.textures}   q=${quality}` + (single ? `\n${single.stats}` : '');
+          for (const t of tags) {
+            tmpV.copy(t.pos).project(camera);
+            t.el.style.left = `${(tmpV.x * 0.5 + 0.5) * innerWidth}px`;
+            t.el.style.top = `${(-tmpV.y * 0.5 + 0.5) * innerHeight}px`;
+          }
+          frames++;
+          if (frames === 4) window.__ready = true;
+          requestAnimationFrame(frame);
+        }
+        frame();
+        addEventListener('resize', () => {
+          renderer.setSize(innerWidth, innerHeight, false);
+          camera.aspect = innerWidth / innerHeight;
+          camera.updateProjectionMatrix();
+        });
+      }
+    </script>
+  </body>
+</html>

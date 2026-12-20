@@ -11,7 +11,7 @@ import { levelFromXp, xpForMatch } from '../shared/progression';
 import { KF, PF, PW, SLOT, type EmoteId, type GameEvent, type MapDef, type MatchResult, type Vec3, type WeaponId } from '../shared/types';
 import type { CatAnimInput, HudFrame, ICatModel, IAudio, IEffects, IEntityRenderer, IGameClient, IHud, IMapScene, IMenus, IViewModel, ImpactKind, PlayerView, SfxId, ViewModelInput, VoiceLine, WorldView } from './contracts';
 import type { Engine } from './engine';
-import type { Input } from './input';
+import { Input } from './input';
 import { createCat } from './render/cat';
 import { createEffects } from './render/effects';
 import { createEntityRenderer } from './render/entities';
@@ -142,8 +142,11 @@ export class Game {
       this.lockLostAt = performance.now();
       if (this.client && !this.overlayOpen && !this.d.hud.capturesInput && this.matchPhase() !== 'end' && this.matchPhase() !== 'vote') this.setPaused(true);
     };
-    deps.engine.canvas.addEventListener('click', () => {
-      if (this.client && !this.paused && !this.overlayOpen && !this.d.hud.capturesInput) this.d.input.lock();
+    document.addEventListener('mousedown', (e) => {
+      if (!this.client || this.paused || this.overlayOpen || this.d.hud.capturesInput || this.d.menus.visible) return;
+      const ph = this.matchPhase();
+      if (ph === 'end' || ph === 'vote') return;
+      if (!Input.isUiTarget(e)) this.d.input.lock();
     });
     deps.engine.onQualityChanged = () => {
       if (this.client && this.built) this.buildMap(this.client.view.map);

@@ -1,0 +1,72 @@
+# Kici-Shooter 67 - desktop packaging (electron-builder).
+# Build the game first (npm run build), then: npm run dist  |  dist:mac  |  dist:win  |  dist:linux
+# Full instructions, signing and Gatekeeper notes: docs/BUILDING.md
+appId: pl.kici.shooter67
+productName: Kici-Shooter 67
+copyright: Kici-Shooter 67 - SIX SEVEN!
+
+directories:
+  output: release
+  buildResources: build
+
+# The client (dist/) and the server (dist-server/server.cjs) are already fully bundled by Vite / esbuild,
+# so the app ships no node_modules at all.
+files:
+  - dist/**
+  - dist-server/**
+  - electron/**
+  - package.json
+  - "!node_modules"
+asar: true
+npmRebuild: false
+buildDependenciesFromSource: false
+artifactName: Kici-Shooter-67-${version}-${os}-${arch}.${ext}
+
+mac:
+  category: public.app-category.action-games
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+  # No Developer ID is configured. "-" = ad-hoc signature, which Apple Silicon needs to launch an app at all.
+  # To ship a properly signed + notarised build see docs/BUILDING.md ("Signing").
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  darkModeSupport: true
+
+dmg:
+  title: Kici-Shooter 67
+  sign: false
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  artifactName: Kici-Shooter-67-${version}-win-${arch}-setup.${ext}
+
+portable:
+  artifactName: Kici-Shooter-67-${version}-win-${arch}-portable.${ext}
+
+linux:
+  icon: build/icons
+  category: Game
+  executableName: kici-shooter-67
+  synopsis: Storybook cat arena shooter. SIX SEVEN!
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+
+publish: null

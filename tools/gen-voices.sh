@@ -76,7 +76,7 @@ scream() {
 
 echo "SIX SEVEN takes:"
 # The four voices are the espeak variants that a speech recogniser still understood
-# as "six seven" after the whole chain (see the audio agent notes in dev/audio.html).
+# as "six seven" after the whole chain.
 scream 1 en-us+klatt3    160 75 1.25 13 70 '<emphasis level="strong">six</emphasis> <emphasis level="strong">seven!</emphasis>'
 scream 2 en-us+klatt2    160 55 1.28 15 82 '<emphasis level="strong">six</emphasis> <emphasis level="strong">seven!</emphasis>'
 scream 3 en-us+klatt4    160 55 1.24 11 60 'six seven!'

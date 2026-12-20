@@ -259,7 +259,7 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   if (def.spinUpS > 0) {
     if ((fireHeld || altHeld) && !reloading && !switching) {
       core.spin += 1 / (def.spinUpS * TICK_RATE);
-      if (core.spin > 1) core.spin = 1;
+      if (core.spin > 0.999999) core.spin = 1; // also absorbs float error of the accumulated steps
     } else {
       core.spin -= 1 / (SPIN_DOWN_S * TICK_RATE);
       if (core.spin < 0) core.spin = 0;

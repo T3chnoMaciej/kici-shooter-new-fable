@@ -152,6 +152,12 @@ export class Input {
     return { moveX, moveZ, yaw: this.yaw, pitch: this.pitch, buttons, weapon: this.slot, emote };
   };
 
+  /** True when the event hit an interactive UI element (so it must not fire the gun / grab the pointer). */
+  static isUiTarget(e: Event): boolean {
+    const t = e.target as HTMLElement | null;
+    return !!t && typeof t.closest === 'function' && !!t.closest('button, input, select, textarea, a, label, [role="button"], [data-ui]');
+  }
+
   private isTyping(e: Event): boolean {
     const t = e.target as HTMLElement | null;
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -194,7 +200,7 @@ export class Input {
   private onMouse(e: MouseEvent, isDown: boolean): void {
     if (isDown) this.onGesture?.();
     if (!this.enabled && isDown) return;
-    if (isDown && !this.locked && e.target !== this.canvas) return;
+    if (isDown && !this.locked && Input.isUiTarget(e)) return;
     this.press('Mouse' + e.button, isDown, e);
   }
 

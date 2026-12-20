@@ -385,3 +385,14 @@ export function randomPick<T>(arr: readonly T[], n: number): T[] {
   while (pool.length && out.length < n) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   return out;
 }
+
+/** Rank / podium medal with a ribbon. `text` must be trusted static data (rank badge or place number). */
+export function medalSvg(color: string, text: string, light = false): string {
+  const size = text.length >= 3 ? 17 : text.length === 2 ? 21 : 25;
+  return `<svg viewBox="0 0 60 72" class="ksm-medal">
+<path d="M17 40 l-7 27 13 -7 7 10 7 -10 13 7 -7 -27 Z" fill="#e8413c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="30" cy="27" r="23.500" fill="${color}" stroke="${INK}" stroke-width="3.400"/>
+<circle cx="30" cy="27" r="17.500" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="3 3.500"/>
+<text x="30" y="${27 + size * 0.36}" text-anchor="middle" font-family="'Baloo 2', 'Trebuchet MS', sans-serif" font-weight="800" font-size="${size}" fill="${light ? '#fffaf0' : INK}">${text}</text>
+</svg>`;
+}
