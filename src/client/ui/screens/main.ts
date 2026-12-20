@@ -46,8 +46,6 @@ registerStrings({
   'm.age3': { pl: 'lat', en: 'years' },
   'm.parents': { pl: 'Dla rodziców, którzy czytali to 1000 razy', en: 'For parents who have read it 1000 times' },
   'm.series': { pl: 'W serii ukazały się także:', en: 'Also in this series:' },
-  'm.publisher': { pl: 'Wydawnictwo KUWETA', en: 'LITTER BOX Press' },
-  'm.publisher.sub': { pl: 'Strony kartonowe. Odporne na gryzienie.', en: 'Board pages. Bite resistant.' },
   'm.tom': { pl: 'tom', en: 'vol.' },
   'm.price': { pl: '67 zł', en: '67 zł' },
   'm.price.sub': { pl: 'tylko', en: 'only' },
@@ -270,13 +268,6 @@ export function mainScreen(ctx: ScreenCtx): Screen {
     { class: 'ksm-cover-foot' },
     series,
     h('span', { class: 'ksm-plewapol pwp-chip', title: t('m.plewapol.title') }, h('span', { class: 'pwp-chip-label', text: t('m.plewapol') }), publisherMark('sm')),
-    h(
-      'div',
-      { class: 'ksm-publisher' },
-      h('span', { class: 'ksm-publisher-mark' }, svg(PAW)),
-      h('span', { class: 'ksm-publisher-text' }, h('b', { text: t('m.publisher') }), h('small', { text: t('m.publisher.sub') })),
-      h('span', { class: 'ksm-version', text: 'v67' }),
-    ),
   );
 
   // --- cover ------------------------------------------------------------------
