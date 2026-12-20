@@ -19,7 +19,7 @@ import { caps, cyl, instantiate, Kit, sph, torus } from './weapon-kit';
 import type { Template } from './weapon-kit';
 import { createWeaponMesh } from './weapon-meshes';
 
-const VM_FOV = 58;
+const VM_FOV = 72;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 /** The six-seven gesture: paws bob in opposition at this frequency. */
