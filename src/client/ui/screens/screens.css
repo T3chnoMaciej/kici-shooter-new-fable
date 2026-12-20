@@ -1665,3 +1665,75 @@
     animation-iteration-count: 1;
   }
 }
+
+/* ====================================================== online: accounts */
+.ksm-online [hidden] {
+  display: none !important;
+}
+.ksm-wake {
+  color: var(--ink-soft);
+  font-size: 1.25em;
+  min-height: 1.3em;
+}
+.ksm-acc-tabs {
+  display: flex;
+  gap: 0.6em;
+}
+.ksm-acc-tab {
+  flex: 1;
+  font: 800 1.2em/1.1 var(--font-display);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--ol);
+  border-radius: 0.8em;
+  padding: 0.5em 0.8em 0.42em;
+  cursor: pointer;
+  opacity: 0.65;
+}
+.ksm-acc-tab.is-on {
+  background: var(--yellow);
+  box-shadow: var(--sh-sm);
+  opacity: 1;
+}
+.ksm-acc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+.ksm-acc-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.6em 0.9em;
+}
+.ksm-acc-note {
+  color: var(--ink-soft);
+  font-size: 1.3em;
+}
+.ksm-acc-captcha {
+  min-height: 78px;
+}
+.ksm-acc-msg {
+  min-height: 1.3em;
+  font: 700 1.1em/1.2 var(--font-display);
+  color: var(--ink-soft);
+}
+.ksm-acc-msg.is-err {
+  color: var(--red);
+}
+.ksm-acc-as {
+  color: var(--ink-soft);
+  font-size: 1.25em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ksm-acc-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9em;
+  border-bottom: var(--ol);
+  padding: 0.4em 1em;
+}

@@ -3,7 +3,7 @@
 # Full instructions, signing and Gatekeeper notes: docs/BUILDING.md
 appId: pl.kici.shooter67
 productName: Kici-Shooter 67
-copyright: Kici-Shooter 67 - SIX SEVEN!
+copyright: Plewapol Games - Kici-Shooter 67 - SIX SEVEN!
 
 directories:
   output: release

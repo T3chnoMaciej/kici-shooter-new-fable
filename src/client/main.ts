@@ -14,6 +14,7 @@ import { Engine } from './engine';
 import { Game } from './game';
 import { registerStrings, setLang, t } from './i18n';
 import { Input } from './input';
+import { PUBLIC_SERVER_URL, httpBase, loadToken } from './net/auth';
 import { connectOnline, createOfflineClient } from './net/game-client';
 import { MenuBackdrop, mountCatPreview } from './preview';
 import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile, type Settings } from './store';
@@ -37,7 +38,7 @@ registerStrings({
 
 function defaultServerUrl(): string {
   if (location.protocol === 'http:' || location.protocol === 'https:') return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-  return 'ws://localhost:6767/ws';
+  return PUBLIC_SERVER_URL; // file:// = the desktop app: no page host, so the public server
 }
 
 function boot(): void {
@@ -149,7 +150,7 @@ function boot(): void {
       game.applySettings(s);
     },
     startOffline,
-    connect: (url: string): Promise<ILobby> => connectOnline(url, joinInfo()),
+    connect: (url: string, token?: string): Promise<ILobby> => connectOnline(url, joinInfo(), token),
     startOnline: (client) => void beginMatch(client),
     fetchLeaderboard: async (serverUrl: string): Promise<LeaderboardEntry[]> => {
       const base = (serverUrl || location.origin).replace(/^ws/, 'http').replace(/\/ws\/?$/, '').replace(/\/$/, '');
@@ -254,7 +255,7 @@ function boot(): void {
     const cls = params.get('class');
     if (cls && (CLASS_IDS as string[]).includes(cls)) profile.classId = cls as ClassId;
     const url = params.get('autojoin') || defaultServerUrl();
-    connectOnline(url, joinInfo())
+    connectOnline(url, joinInfo(), loadToken(httpBase(url))?.token)
       .then((lobby) => lobby.quickPlay())
       .then((client) => beginMatch(client))
       .catch((err: unknown) => showMenu(err instanceof Error ? err.message : t('app.connectFail')));

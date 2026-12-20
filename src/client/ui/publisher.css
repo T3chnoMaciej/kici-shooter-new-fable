@@ -1,0 +1,132 @@
+/* Kici-Shooter 67 - "Plewapol Games" publisher wordmark + boot splash. */
+.pwp-mark,
+.pwp-splash {
+  --pwp-flame: #ff4a00;
+  --pwp-flame-hot: #ff7a1a;
+  --pwp-void: #000;
+  --pwp-iron: #23232a;
+  --pwp-smoke: #6e6e7a;
+  --pwp-fog: #a8a8b3;
+}
+
+/* --- wordmark ------------------------------------------------------------------------ */
+.pwp-mark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pwp-word {
+  font-family: 'Grenze Gotisch', 'UnifrakturCook', 'Old English Text MT', serif;
+  font-weight: 700;
+  font-size: 1.5em;
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+.pwp-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.42em;
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+  font-size: 0.5em;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pwp-fog);
+}
+.pwp-flame {
+  display: block;
+  flex: none;
+  width: 0.72em;
+  height: 0.72em;
+  background-color: var(--pwp-flame);
+  background-image: linear-gradient(100deg, var(--pwp-flame) 0%, var(--pwp-flame-hot) 100%);
+}
+.pwp-lg {
+  font-size: clamp(34px, 6.2vw, 92px);
+}
+.pwp-lg .pwp-sub {
+  font-size: 0.2em;
+  margin-top: 0.75em;
+  gap: 0.7em;
+  color: var(--pwp-smoke);
+}
+
+/* Dark rounded chip: keeps the white blackletter readable on the bright storybook menu. */
+.pwp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  background: #0a0a0c;
+  color: #a8a8b3;
+  border: 1px solid #23232a;
+  border-radius: 0.75em;
+  padding: 0.5em 0.85em 0.48em;
+}
+.pwp-chip-label {
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+  font-size: 0.62em;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #a8a8b3;
+}
+
+/* --- boot splash ----------------------------------------------------------------------- */
+.pwp-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vh, 30px);
+  background: #050506;
+  background-image: radial-gradient(ellipse at 50% 58%, rgba(255, 74, 0, 0.13) 0%, rgba(255, 74, 0, 0) 58%);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+.pwp-splash.pwp-in,
+.pwp-splash.pwp-still {
+  opacity: 1;
+}
+.pwp-splash.pwp-out {
+  opacity: 0;
+}
+.pwp-splash.pwp-still {
+  transition: none;
+}
+.pwp-presents {
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+  font-size: clamp(10px, 1.05vw, 15px);
+  line-height: 1;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+  color: var(--pwp-fog);
+}
+.pwp-splash .pwp-mark {
+  transform: translateY(0.06em);
+  transition: transform 1400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.pwp-splash.pwp-in .pwp-mark,
+.pwp-splash.pwp-still .pwp-mark {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pwp-splash,
+  .pwp-splash .pwp-mark {
+    transition: none;
+  }
+}

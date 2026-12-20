@@ -67,7 +67,7 @@ const MAX_EXTRAP_TICKS = 0.1 * TICK_RATE;
 const LAND_EVENT_SPEED = 9;
 const ONLINE_DELAY_TICKS = INTERP_DELAY_S * TICK_RATE;
 const PING_EVERY_S = 2;
-const CONNECT_TIMEOUT_MS = 6000;
+const CONNECT_TIMEOUT_MS = 20000;
 const REQUEST_TIMEOUT_MS = 8000;
 const SHOT_RING = 16;
 
@@ -1097,8 +1097,10 @@ let lastLobby: Lobby | null = null;
 /**
  * Opens the WebSocket, says hello and resolves with the lobby once the server welcomed us.
  * Rejects with a readable (localised) Error on timeout, refusal or version mismatch.
+ * `token` is the account session token (servers with accounts). When the server refuses before
+ * the welcome, the Error carries the server's code: `err.code === 'auth'` = missing / expired token.
  */
-export function connectOnline(url: string, join: JoinInfo): Promise<ILobby> {
+export function connectOnline(url: string, join: JoinInfo, token?: string): Promise<ILobby> {
   return new Promise<ILobby>((resolve, reject) => {
     const WS = (globalThis as { WebSocket?: typeof WebSocket }).WebSocket;
     if (!WS) {
@@ -1114,15 +1116,17 @@ export function connectOnline(url: string, join: JoinInfo): Promise<ILobby> {
     }
     const lobby = new Lobby(ws);
     let settled = false;
-    const fail = (message: string): void => {
+    const fail = (message: string, code?: string): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       lobby.destroy(message);
-      reject(new Error(message));
+      const err: Error & { code?: string } = new Error(message);
+      if (code) err.code = code;
+      reject(err);
     };
     const timer = setTimeout(() => fail(t('net.timeout')), CONNECT_TIMEOUT_MS);
-    ws.onopen = () => lobby.sendRaw({ t: 'hello', v: GAME_VERSION, join });
+    ws.onopen = () => lobby.sendRaw(token ? { t: 'hello', v: GAME_VERSION, join, token } : { t: 'hello', v: GAME_VERSION, join });
     ws.onerror = () => fail(t('net.connect'));
     ws.onclose = () => {
       if (!settled) fail(t('net.connect'));
@@ -1144,7 +1148,8 @@ export function connectOnline(url: string, join: JoinInfo): Promise<ILobby> {
         lastLobby = lobby;
         resolve(lobby);
       } else if (msg.t === 'error' || msg.t === 'kicked') {
-        fail(msg.t === 'error' ? msg.msg : msg.reason);
+        if (msg.t === 'error') fail(msg.msg || t('net.connect'), msg.code);
+        else fail(msg.reason);
       }
     };
   });

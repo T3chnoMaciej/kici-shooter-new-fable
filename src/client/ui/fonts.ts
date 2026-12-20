@@ -11,4 +11,6 @@ import '@fontsource/comic-neue/latin-400.css';
 import '@fontsource/comic-neue/latin-700.css';
 import '@fontsource/anton/latin-400.css';
 import '@fontsource/anton/latin-ext-400.css';
+import '@fontsource/grenze-gotisch/latin-700.css';
+import '@fontsource/grenze-gotisch/latin-ext-700.css';
 import './theme.css';

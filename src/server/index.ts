@@ -14,6 +14,8 @@ import type { RawData, WebSocket } from 'ws';
 import { DEFAULT_PORT, FRAG_LIMIT, GAME_VERSION, MATCH_SECONDS, MAX_PLAYERS, TICK_RATE } from '../shared/constants';
 import { MAX_FRAME_BYTES, encodeServer, parseClient, publicProfileId } from '../shared/protocol';
 import { RoomCore } from '../shared/room';
+import { Accounts, fileStore, pgStore, verifyCaptcha } from './auth';
+import type { Store } from './auth';
 import type { ClientMsg, JoinInfo, LeaderboardEntry, MatchResult, RoomInfo, RoomOptions, ServerMsg } from '../shared/types';
 
 export interface ServerOptions {
@@ -24,6 +26,8 @@ export interface ServerOptions {
   /** Directory for leaderboard.json. Default: env KICI_DATA_DIR or ./data. */
   dataDir?: string;
   quiet?: boolean;
+  /** Require an account to play. Default: env KICI_ACCOUNTS=1 or a configured DATABASE_URL. */
+  accounts?: boolean;
 }
 
 export interface RunningServer {
@@ -43,6 +47,9 @@ const MAX_CATCHUP_TICKS = 4;
 const LEADERBOARD_TOP = 100;
 const LEADERBOARD_CAP = 5000;
 const SAVE_DEBOUNCE_MS = 1500;
+const MAX_ACCOUNTS = 10;
+const AUTH_POSTS_PER_MINUTE = 12;
+const MAX_BODY_BYTES = 4096;
 /** A client that lets this much data pile up unsent is dropped. */
 const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 const SLOW_BUFFERED_BYTES = 512 * 1024;
@@ -90,27 +97,19 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 
 class Leaderboard {
   private readonly entries = new Map<string, LeaderboardEntry>();
-  private readonly dir: string;
-  private readonly file: string;
+  private readonly store: Store;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
   private readonly log: (line: string) => void;
 
-  constructor(dir: string, log: (line: string) => void) {
-    this.dir = dir;
-    this.file = path.join(dir, 'leaderboard.json');
+  constructor(store: Store, log: (line: string) => void) {
+    this.store = store;
     this.log = log;
-    this.load();
   }
 
-  /** Missing / corrupt files are tolerated: the board simply starts empty. */
-  private load(): void {
-    let data: unknown;
-    try {
-      data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-    } catch {
-      return;
-    }
+  /** Missing / corrupt data is tolerated: the board simply starts empty. */
+  async load(): Promise<void> {
+    const data = await this.store.read('leaderboard').catch(() => undefined);
     if (typeof data !== 'object' || data === null) return;
     const rows: unknown[] = Array.isArray(data) ? data : Object.values(data as Record<string, unknown>);
     for (const row of rows) {
@@ -158,7 +157,7 @@ class Leaderboard {
       if (worst) this.entries.delete(worst.profileId);
     }
     this.dirty = true;
-    if (!this.timer) this.timer = setTimeout(() => this.save(), SAVE_DEBOUNCE_MS);
+    if (!this.timer) this.timer = setTimeout(() => void this.save(), SAVE_DEBOUNCE_MS);
   }
 
   /** Best rows by score. Profile ids are published only in their hashed public form. */
@@ -176,34 +175,18 @@ class Leaderboard {
     return JSON.stringify(obj);
   }
 
-  /** Debounced atomic write: temp file + rename. */
-  private save(): void {
+  /** Debounced write. */
+  private save(): Promise<void> {
     this.timer = null;
-    if (!this.dirty) return;
+    if (!this.dirty) return Promise.resolve();
     this.dirty = false;
-    const tmp = this.file + '.tmp';
-    const body = this.serialise();
-    fs.promises
-      .mkdir(this.dir, { recursive: true })
-      .then(() => fs.promises.writeFile(tmp, body))
-      .then(() => fs.promises.rename(tmp, this.file))
-      .catch((err: unknown) => this.log('leaderboard: zapis nieudany: ' + String(err)));
+    return this.store.write('leaderboard', this.serialise()).catch((err: unknown) => this.log('leaderboard: zapis nieudany: ' + String(err)));
   }
 
-  /** Synchronous final write (shutdown). */
-  flush(): void {
+  /** Final write (shutdown). */
+  flush(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    if (!this.dirty) return;
-    this.dirty = false;
-    try {
-      fs.mkdirSync(this.dir, { recursive: true });
-      const tmp = this.file + '.tmp';
-      fs.writeFileSync(tmp, this.serialise());
-      fs.renameSync(tmp, this.file);
-    } catch (err) {
-      this.log('leaderboard: zapis nieudany: ' + String(err));
-    }
+    return this.save();
   }
 }
 
@@ -247,7 +230,22 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
   };
 
   const startedAt = Date.now();
-  const board = new Leaderboard(dataDir, log);
+  const dbUrl = process.env.DATABASE_URL ?? '';
+  const store: Store = dbUrl ? await pgStore(dbUrl, log) : fileStore(dataDir);
+  const board = new Leaderboard(store, log);
+  await board.load();
+  const accountsOn = opts.accounts ?? (process.env.KICI_ACCOUNTS === '1' || dbUrl !== '');
+  const accounts = new Accounts(store, MAX_ACCOUNTS);
+  if (accountsOn) await accounts.init();
+  const captchaSecret = process.env.HCAPTCHA_SECRET ?? '';
+  const captchaSitekey = captchaSecret ? (process.env.HCAPTCHA_SITEKEY ?? '') : '';
+  const authHits = new Map<string, number>();
+  /** Behind the host's proxy the socket address is the proxy: use the forwarded client address. */
+  const clientIp = (req: http.IncomingMessage): string => {
+    const fwd = process.env.KICI_TRUST_PROXY === '1' ? req.headers['x-forwarded-for'] : undefined;
+    const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim();
+    return first || req.socket.remoteAddress || 'unknown';
+  };
   const conns = new Map<number, Conn>();
   const perIp = new Map<string, number>();
   const rooms = new Map<string, ServerRoom>();
@@ -362,7 +360,15 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
         sendError(conn, 'version', 'Masz inną wersję gry niż serwer. Odśwież stronę, kotku.');
         return;
       }
-      conn.join = msg.join;
+      if (accountsOn) {
+        const name = accounts.verify(msg.token);
+        if (!name) {
+          sendError(conn, 'auth', 'Zaloguj się, kotku. Bez konta nie wpuszczamy.');
+          return;
+        }
+        // the account decides the nick and the leaderboard row, not the client
+        conn.join = { ...msg.join, name, profileId: Accounts.profileId(name) };
+      } else conn.join = msg.join;
       sendTo(conn, { t: 'welcome', v: GAME_VERSION, motd: MOTDS[Math.floor(Math.random() * MOTDS.length)] });
       return;
     }
@@ -442,6 +448,65 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     });
   };
 
+  const readBody = (req: http.IncomingMessage): Promise<Record<string, unknown> | null> =>
+    new Promise((resolve) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on('data', (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_BODY_BYTES) {
+          resolve(null);
+          req.destroy();
+        } else chunks.push(c);
+      });
+      req.on('error', () => resolve(null));
+      req.on('end', () => {
+        try {
+          const v: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          resolve(typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+
+  const onAuth = async (req: http.IncomingMessage, res: http.ServerResponse, pathname: string, method: string): Promise<void> => {
+    if (pathname === '/api/auth/config' && (method === 'GET' || method === 'HEAD')) {
+      sendJson(res, 200, { required: accountsOn, sitekey: captchaSitekey, slots: accountsOn ? accounts.slots : 0, max: accounts.max }, method === 'HEAD');
+      return;
+    }
+    const action = pathname === '/api/auth/register' ? 'register' : pathname === '/api/auth/login' ? 'login' : '';
+    if (!action || !accountsOn) {
+      sendJson(res, 404, { error: 'notfound', msg: 'Tu nie ma kont, kotku.' }, false);
+      return;
+    }
+    if (method !== 'POST') {
+      sendJson(res, 405, { error: 'method', msg: 'Tak nie wolno.' }, false);
+      return;
+    }
+    const ip = clientIp(req);
+    const hits = (authHits.get(ip) ?? 0) + 1;
+    authHits.set(ip, hits);
+    if (hits > AUTH_POSTS_PER_MINUTE) {
+      sendJson(res, 429, { error: 'slow', msg: 'Za szybko, kotku. Odpocznij minutę.' }, false);
+      return;
+    }
+    const body = await readBody(req);
+    if (!body) {
+      sendJson(res, 400, { error: 'body', msg: 'Kotek nie rozumie tej wiadomości.' }, false);
+      return;
+    }
+    if (action === 'register' && captchaSitekey && accounts.slots > 0 && !(await verifyCaptcha(captchaSecret, captchaSitekey, body.captcha))) {
+      sendJson(res, 400, { error: 'captcha', msg: 'Zaznacz, że nie jesteś robotem. Roboty nie mają ogonków.' }, false);
+      return;
+    }
+    const r = action === 'register' ? await accounts.register(body.name, body.password) : await accounts.login(body.name, body.password);
+    if (r.ok) {
+      if (action === 'register') log(`nowe konto "${r.name}" (${accounts.count}/${accounts.max})`);
+      sendJson(res, 200, { token: r.token, name: r.name }, false);
+    } else sendJson(res, r.status, { error: r.error, msg: r.msg }, false);
+  };
+
   const onHttp = (req: http.IncomingMessage, res: http.ServerResponse): void => {
     let pathname: string;
     try {
@@ -454,8 +519,15 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     const head = method === 'HEAD';
     if (pathname === '/health' || pathname.startsWith('/api/')) {
       if (method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' });
+        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' });
         res.end();
+        return;
+      }
+      if (pathname.startsWith('/api/auth/')) {
+        onAuth(req, res, pathname, method).catch((err: unknown) => {
+          log('auth: ' + String(err));
+          if (!res.headersSent) sendJson(res, 500, { error: 'server', msg: 'Kotek coś zepsuł.' }, false);
+        });
         return;
       }
       if (method !== 'GET' && !head) {
@@ -522,7 +594,7 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
       refuse(socket, '404 Not Found');
       return;
     }
-    const ip = req.socket.remoteAddress ?? 'unknown';
+    const ip = clientIp(req);
     if (closing || conns.size >= MAX_CONNECTIONS || (perIp.get(ip) ?? 0) >= MAX_CONNECTIONS_PER_IP) {
       refuse(socket, '503 Service Unavailable');
       return;
@@ -616,6 +688,7 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
       }
     }
   }, 1000);
+  const authWindow = setInterval(() => authHits.clear(), 60000);
 
   const heartbeat = setInterval(() => {
     for (const conn of conns.values()) {
@@ -646,11 +719,12 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     clearInterval(loop);
     clearInterval(housekeeping);
     clearInterval(heartbeat);
+    clearInterval(authWindow);
     throw err;
   });
   server.on('error', (err) => log('http: ' + String(err)));
 
-  log(`Kici-Shooter 67 mruczy na http://localhost:${actualPort}  (WebSocket: ws://localhost:${actualPort}/ws, klient: ${staticDir})`);
+  log(`Kici-Shooter 67 mruczy na http://localhost:${actualPort}  (WebSocket: ws://localhost:${actualPort}/ws, klient: ${staticDir}${accountsOn ? `, konta: ${accounts.count}/${accounts.max}, captcha: ${captchaSitekey ? 'tak' : 'nie'}` : ''})`);
 
   let closed: Promise<void> | null = null;
   const close = (): Promise<void> => {
@@ -659,15 +733,17 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     clearInterval(loop);
     clearInterval(housekeeping);
     clearInterval(heartbeat);
+    clearInterval(authWindow);
     for (const conn of conns.values()) conn.ws.terminate();
     rooms.clear();
-    board.flush();
     closed = new Promise<void>((resolve) => {
       wss.close(() => {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-    });
+    })
+      .then(() => board.flush())
+      .then(() => store.close().catch(() => undefined));
     return closed;
   };
 
@@ -693,7 +769,7 @@ if (isMainModule()) {
     .then((srv) => {
       const stop = (): void => {
         void srv.close().then(() => process.exit(0));
-        setTimeout(() => process.exit(0), 1500).unref();
+        setTimeout(() => process.exit(0), 4000).unref();
       };
       process.on('SIGINT', stop);
       process.on('SIGTERM', stop);

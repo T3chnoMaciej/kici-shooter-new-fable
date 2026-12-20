@@ -3,6 +3,7 @@ import { FRAG_LIMIT, MATCH_SECONDS, MAX_PLAYERS } from '../../../shared/constant
 import { MAPS, MAP_IDS } from '../../../shared/maps/index';
 import type { BotLevel, RoomInfo, RoomOptions } from '../../../shared/types';
 import type { IGameClient, ILobby } from '../../contracts';
+import { PUBLIC_SERVER_URL, clearToken, fetchAuthConfig, httpBase, loadToken, login, register, saveToken, type AuthConfig } from '../../net/auth';
 import { registerStrings, t, tr } from '../../i18n';
 import { GLOBE, LOCK_SMALL, PAW, REFRESH, add, btn, classHead, clamp, clear, h, pageFrame, sadCat, slider, svg, toggle, type Screen, type ScreenCtx } from './common';
 import { BOT_LEVELS, pawLoader, plural, select, statePanel } from './play';
@@ -50,12 +51,68 @@ registerStrings({
   'o.f.random': { pl: 'Losowa', en: 'Random' },
   'o.f.nobots': { pl: 'bez', en: 'none' },
   'o.room.default': { pl: 'karton', en: 'box' },
+  'o.wake': { pl: 'Budzę serwer. Kotek spał. To może potrwać minutę.', en: 'Waking the server. The kitty was asleep. This may take a minute.' },
+  'o.cancel': { pl: 'Anuluj', en: 'Cancel' },
+  'o.public': { pl: 'Serwer publiczny', en: 'Public server' },
+  'o.acc.title': { pl: 'Konto kotka', en: 'Kitty account' },
+  'o.acc.sub': { pl: 'Karton {0} wpuszcza tylko koty z kontem.', en: 'The box at {0} only lets in cats with an account.' },
+  'o.acc.login': { pl: 'Logowanie', en: 'Log in' },
+  'o.acc.register': { pl: 'Rejestracja', en: 'Sign up' },
+  'o.acc.nick': { pl: 'Nick', en: 'Nick' },
+  'o.acc.pass': { pl: 'Hasło', en: 'Password' },
+  'o.acc.go.login': { pl: 'Zaloguj', en: 'Log in' },
+  'o.acc.go.register': { pl: 'Załóż konto', en: 'Create account' },
+  'o.acc.slots': { pl: 'Wolne miejsca: {0} / {1}', en: 'Free spots: {0} / {1}' },
+  'o.acc.closed': { pl: 'Rejestracja zamknięta. Komplet kotków.', en: 'Registration closed. The litter is full.' },
+  'o.acc.browser': { pl: 'Konto załóż w przeglądarce, potem zaloguj się tutaj.', en: 'Create the account in your browser, then log in here.' },
+  'o.acc.browser.go': { pl: 'Otwórz przeglądarkę', en: 'Open the browser' },
+  'o.acc.as': { pl: 'Zalogowany jako {0}', en: 'Logged in as {0}' },
+  'o.acc.logout': { pl: 'Wyloguj', en: 'Log out' },
+  'o.acc.wait': { pl: 'Chwileczkę. Kotek sprawdza listę.', en: 'One moment. The kitty checks the list.' },
+  'o.acc.err.name': { pl: 'Nick musi mieć od 3 do 16 znaków.', en: 'The nick must be 3 to 16 characters long.' },
+  'o.acc.err.pass': { pl: 'Hasło musi mieć od 6 do 72 znaków.', en: 'The password must be 6 to 72 characters long.' },
+  'o.acc.err.captcha': { pl: 'Najpierw zaznacz, że nie jesteś robotem. Koty też muszą.', en: 'First tick that you are not a robot. Cats have to as well.' },
+  'o.acc.err.captchaLoad': { pl: 'Captcha się nie wczytała. Spróbuj jeszcze raz za chwilę.', en: 'The captcha did not load. Try again in a moment.' },
+  'o.acc.err.net': { pl: 'Serwer nie odpowiedział. Spróbuj jeszcze raz.', en: 'The server did not answer. Try again.' },
+  'o.acc.tip.title': { pl: 'Po co kotu konto?', en: 'Why would a cat need an account?' },
+  'o.acc.tip': { pl: 'Żeby nikt nie udawał twojego kotka. Gra nie zapisuje hasła. Pamięta tylko bilet wstępu.', en: 'So nobody can pretend to be your kitty. The game never saves the password. It only keeps an entry ticket.' },
 });
+
+/** The slice of the hCaptcha API this screen uses. */
+interface HCaptcha {
+  render(el: HTMLElement, opts: { sitekey: string }): string;
+  getResponse(id?: string): string;
+  reset(id?: string): void;
+}
+
+let hcaptchaLoad: Promise<HCaptcha> | null = null;
+
+/** Loads the hCaptcha script once (explicit rendering). A failed load can be retried. */
+function loadHcaptcha(): Promise<HCaptcha> {
+  hcaptchaLoad ??= new Promise<HCaptcha>((resolve, reject) => {
+    const s = document.createElement('script');
+    const fail = (): void => {
+      s.remove();
+      hcaptchaLoad = null;
+      reject(new Error('hcaptcha'));
+    };
+    s.src = 'https://js.hcaptcha.com/1/api.js?render=explicit';
+    s.async = true;
+    s.onload = () => {
+      const hc = (window as unknown as { hcaptcha?: HCaptcha }).hcaptcha;
+      if (hc) resolve(hc);
+      else fail();
+    };
+    s.onerror = fail;
+    document.head.append(s);
+  });
+  return hcaptchaLoad;
+}
 
 function defaultUrl(lastServer: string): string {
   if (lastServer) return lastServer;
   if (location.protocol === 'http:' || location.protocol === 'https:') return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  return 'ws://localhost:6767/ws';
+  return PUBLIC_SERVER_URL; // file:// = the desktop app
 }
 
 function normalizeUrl(raw: string): string {
@@ -94,36 +151,244 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
   let timer = 0;
   let lanAddr = '';
   let lastUrl = defaultUrl(ctx.profile().lastServer);
+  /** Bumped by every connect / login attempt and by cancel: late answers of older ones are dropped. */
+  let attempt = 0;
+  /** The current lobby was opened with an account token. */
+  let authed = false;
 
   const stopTimer = (): void => {
     window.clearInterval(timer);
     timer = 0;
   };
 
-  const doConnect = (raw: string): void => {
-    const url = normalizeUrl(raw);
-    lastUrl = url;
+  const viewWait = (url: string, my: number): void => {
     stopTimer();
     clear(body);
-    body.append(statePanel(classHead('zmyk', 'wow'), t('o.knock'), t('o.knock.sub', url), pawLoader()));
-    deps.connect(url).then(
+    const wake = h('p', { class: 'ksm-wake ksm-book' });
+    const cancel = btn(t('o.cancel'), {
+      color: 'var(--paper)',
+      cls: 'ksm-btn-sm',
+      onClick: () => {
+        attempt++;
+        viewConnect();
+      },
+    });
+    body.append(statePanel(classHead('zmyk', 'wow'), t('o.knock'), t('o.knock.sub', url), pawLoader(), wake, cancel));
+    // a LAN box answers at once; only a sleeping host gets the bedtime story
+    window.setTimeout(() => {
+      if (!disposed && my === attempt) wake.textContent = t('o.wake');
+    }, 1200);
+  };
+
+  const openSocket = (url: string, token: string | undefined, my: number): void => {
+    deps.connect(url, token).then(
       (l) => {
-        if (disposed) {
+        if (disposed || my !== attempt) {
           l.close();
           return;
         }
         lobby = l;
+        authed = !!token;
         const p = ctx.profile();
         p.lastServer = url;
         deps.saveProfile(p);
         viewLobby(l);
       },
       (err: unknown) => {
-        if (disposed) return;
+        if (disposed || my !== attempt) return;
         deps.audio.play('ui_error');
+        if ((err as { code?: string } | null)?.code === 'auth') {
+          // missing / expired ticket: forget it and ask again
+          clearToken(httpBase(url));
+          const msg = err instanceof Error ? err.message : '';
+          void fetchAuthConfig(url).then((cfg) => {
+            if (!disposed && my === attempt) viewAccount(url, cfg, msg);
+          });
+          return;
+        }
         viewConnect(errText(err, 'connect'));
       },
     );
+  };
+
+  const doConnect = (raw: string): void => {
+    const url = normalizeUrl(raw);
+    lastUrl = url;
+    const my = ++attempt;
+    viewWait(url, my);
+    void fetchAuthConfig(url).then((cfg) => {
+      if (disposed || my !== attempt) return;
+      const sess = cfg.required ? loadToken(httpBase(url)) : null;
+      if (cfg.required && !sess) viewAccount(url, cfg, '');
+      else openSocket(url, sess?.token, my);
+    });
+  };
+
+  /** Login / registration for a server with accounts; on success continues the connection to `url`. */
+  const viewAccount = (url: string, cfg: AuthConfig, msg: string): void => {
+    stopTimer();
+    clear(body);
+    if (narr) narr.textContent = t('o.narr');
+    const base = httpBase(url);
+    let reg = false;
+    let busy = false;
+    let widget: { hc: HCaptcha; id: string } | null = null;
+    let captchaLoading = false;
+
+    const nick = h('input', { class: 'ksm-input', attrs: { type: 'text', name: 'username', maxlength: '16', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'username', 'aria-label': t('o.acc.nick') } });
+    nick.value = ctx.profile().name.trim().slice(0, 16);
+    const pass = h('input', { class: 'ksm-input', attrs: { type: 'password', name: 'password', maxlength: '72', autocomplete: 'current-password', 'aria-label': t('o.acc.pass') } });
+    const fields = h('div', { class: 'ksm-acc-fields' }, h('span', { class: 'ksm-label', text: t('o.acc.nick') }), nick, h('span', { class: 'ksm-label', text: t('o.acc.pass') }), pass);
+    const note = h('p', { class: 'ksm-acc-note ksm-book' });
+    const captchaBox = h('div', { class: 'ksm-acc-captcha' });
+    const info = h('p', { class: 'ksm-acc-msg', attrs: { role: 'alert' } });
+    const say = (text: string, isErr: boolean): void => {
+      info.textContent = text;
+      info.classList.toggle('is-err', isErr);
+    };
+    say(msg, !!msg);
+
+    const closed = (): boolean => reg && cfg.slots === 0;
+    // hCaptcha cannot run on file:// (the desktop shell): sign up on the web page instead
+    const inBrowser = (): boolean => reg && !closed() && cfg.sitekey !== '' && location.protocol === 'file:';
+    const needCaptcha = (): boolean => reg && !closed() && !inBrowser() && cfg.sitekey !== '';
+
+    const mountCaptcha = (): void => {
+      if (widget || captchaLoading) return;
+      captchaLoading = true;
+      loadHcaptcha().then(
+        (hc) => {
+          captchaLoading = false;
+          if (disposed || !captchaBox.isConnected) return;
+          try {
+            widget = { hc, id: hc.render(captchaBox, { sitekey: cfg.sitekey }) };
+          } catch {
+            say(t('o.acc.err.captchaLoad'), true);
+          }
+        },
+        () => {
+          captchaLoading = false;
+          if (!disposed && captchaBox.isConnected) say(t('o.acc.err.captchaLoad'), true);
+        },
+      );
+    };
+
+    const go = (): void => {
+      if (busy || closed() || inBrowser()) return;
+      const name = nick.value.trim();
+      const pw = pass.value;
+      if (name.length < 3 || name.length > 16) return say(t('o.acc.err.name'), true);
+      if (pw.length < 6 || pw.length > 72) return say(t('o.acc.err.pass'), true);
+      let captcha = '';
+      if (needCaptcha()) {
+        if (!widget) {
+          mountCaptcha();
+          return say(t('o.acc.err.captchaLoad'), true);
+        }
+        captcha = widget.hc.getResponse(widget.id);
+        if (!captcha) return say(t('o.acc.err.captcha'), true);
+      }
+      busy = true;
+      say(t('o.acc.wait'), false);
+      paint();
+      const my = ++attempt;
+      const fallback = t('o.acc.err.net');
+      (reg ? register(base, name, pw, captcha, fallback) : login(base, name, pw, fallback)).then(
+        (sess) => {
+          if (disposed || my !== attempt) return;
+          saveToken(base, sess);
+          viewWait(url, my);
+          openSocket(url, sess.token, my);
+        },
+        (err: unknown) => {
+          if (disposed || my !== attempt) return;
+          busy = false;
+          try {
+            widget?.hc.reset(widget.id); // a captcha answer is good for one attempt
+          } catch {
+            // the widget is gone: the next attempt mounts a new one
+          }
+          deps.audio.play('ui_error');
+          say(err instanceof Error && err.message ? err.message : fallback, true);
+          paint();
+        },
+      );
+    };
+
+    const tab = (label: string, toReg: boolean): HTMLButtonElement =>
+      h('button', {
+        class: 'ksm-acc-tab',
+        text: label,
+        attrs: { type: 'button', role: 'tab' },
+        on: {
+          click: () => {
+            if (busy || reg === toReg) return;
+            reg = toReg;
+            say('', false);
+            paint();
+          },
+        },
+      });
+    const tabLogin = tab(t('o.acc.login'), false);
+    const tabReg = tab(t('o.acc.register'), true);
+    const submit = btn('', { color: 'var(--green)', onClick: () => undefined });
+    submit.type = 'submit'; // Enter in a field and the click both end up in the form's submit
+    const submitLabel = submit.querySelector('.ksm-btn-label');
+    const openBrowser = btn(t('o.acc.browser.go'), { color: 'var(--yellow)', onClick: () => void window.open(base + '/', '_blank') });
+    const back = btn(t('c.back'), {
+      color: 'var(--paper)',
+      cls: 'ksm-btn-sm',
+      onClick: () => {
+        attempt++;
+        viewConnect();
+      },
+    });
+
+    function paint(): void {
+      tabLogin.classList.toggle('is-on', !reg);
+      tabReg.classList.toggle('is-on', reg);
+      tabLogin.setAttribute('aria-selected', String(!reg));
+      tabReg.setAttribute('aria-selected', String(reg));
+      pass.setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+      note.hidden = !reg;
+      note.textContent = !reg ? '' : closed() ? t('o.acc.closed') : inBrowser() ? t('o.acc.browser') : t('o.acc.slots', cfg.slots, cfg.max);
+      fields.hidden = inBrowser();
+      nick.disabled = pass.disabled = submit.disabled = busy || closed();
+      submit.hidden = inBrowser();
+      openBrowser.hidden = !inBrowser();
+      captchaBox.hidden = !needCaptcha();
+      if (submitLabel) submitLabel.textContent = t(reg ? 'o.acc.go.register' : 'o.acc.go.login');
+      if (needCaptcha()) mountCaptcha();
+    }
+
+    const form = h(
+      'form',
+      {
+        class: 'ksm-acc-form',
+        attrs: { novalidate: '' },
+        on: {
+          submit: (e) => {
+            e.preventDefault();
+            go();
+          },
+        },
+      },
+      note,
+      fields,
+      captchaBox,
+      info,
+      h('div', { class: 'ksm-connect-row' }, submit, openBrowser, back),
+    );
+    const card = h(
+      'div',
+      { class: 'ksm-card ksm-connect ksm-account' },
+      h('div', { class: 'ksm-connect-head' }, svg(GLOBE, 'ksm-connect-globe'), h('div', null, h('h2', { text: t('o.acc.title') }), h('p', { class: 'ksm-book', text: t('o.acc.sub', base.replace(/^https?:\/\//, '')) }))),
+      h('div', { class: 'ksm-acc-tabs', attrs: { role: 'tablist' } }, tabLogin, tabReg),
+      form,
+    );
+    add(body, card, statePanel(classHead('wasik', 'cool'), t('o.acc.tip.title'), t('o.acc.tip')));
+    paint();
+    (nick.value ? pass : nick).focus();
   };
 
   const viewConnect = (err = ''): void => {
@@ -157,13 +422,50 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
     };
     const connectBtn = btn(t('o.connect'), { color: 'var(--green)', onClick: go });
     connectBtn.dataset.act = 'connect';
+    const publicBtn = btn(t('o.public'), {
+      color: 'var(--blue)',
+      cls: 'ksm-btn-sm',
+      onClick: () => {
+        input.value = PUBLIC_SERVER_URL;
+        go();
+      },
+    });
+    const hostBtn = deps.isDesktop && deps.hostLan ? btn(t('o.host'), { color: 'var(--yellow)', cls: 'ksm-btn-sm', onClick: host }) : null;
+    const extraRow = h('div', { class: 'ksm-connect-row' }, publicBtn, hostBtn, lanInfo);
+    // "logged in as" + log out, for the server the address field points at
+    const accRow = h('div', { class: 'ksm-connect-row ksm-acc-row' });
+    const paintAcc = (): void => {
+      const url = normalizeUrl(input.value);
+      const base = httpBase(url);
+      const sess = input.value.trim() ? loadToken(base) : null;
+      publicBtn.hidden = url === PUBLIC_SERVER_URL;
+      extraRow.hidden = publicBtn.hidden && !hostBtn;
+      clear(accRow);
+      accRow.hidden = !sess;
+      if (!sess) return;
+      add(
+        accRow,
+        h('span', { class: 'ksm-acc-as ksm-book', text: t('o.acc.as', sess.name) }),
+        btn(t('o.acc.logout'), {
+          color: 'var(--paper)',
+          cls: 'ksm-btn-sm',
+          onClick: () => {
+            clearToken(base);
+            paintAcc();
+          },
+        }),
+      );
+    };
+    input.addEventListener('input', paintAcc);
+    paintAcc();
     const card = h(
       'div',
       { class: 'ksm-card ksm-connect' },
       h('div', { class: 'ksm-connect-head' }, svg(GLOBE, 'ksm-connect-globe'), h('div', null, h('h2', { text: t('o.where') }), h('p', { class: 'ksm-book', text: t('o.where.sub') }))),
       h('span', { class: 'ksm-label', text: t('o.addr') }),
       h('div', { class: 'ksm-connect-row' }, input, connectBtn),
-      deps.isDesktop && deps.hostLan ? h('div', { class: 'ksm-connect-row' }, btn(t('o.host'), { color: 'var(--yellow)', cls: 'ksm-btn-sm', onClick: host }), lanInfo) : null,
+      accRow,
+      extraRow,
     );
     const side = err
       ? statePanel(sadCat(), t('o.err.title'), err, btn(t('c.retry'), { color: 'var(--yellow)', cls: 'ksm-btn-sm', icon: svg(REFRESH, 'ksm-ico'), onClick: go }))
@@ -252,11 +554,29 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
       );
     };
 
+    const sess = authed ? loadToken(httpBase(lastUrl)) : null;
     const rooms = h(
       'div',
       { class: 'ksm-card ksm-rooms' },
       h('div', { class: 'ksm-rooms-head' }, h('h2', { text: t('o.rooms') }), count, btn(t('o.refresh'), { cls: 'ksm-btn-sm', color: 'var(--paper)', icon: svg(REFRESH, 'ksm-ico'), onClick: refresh })),
       lanAddr ? h('p', { class: 'ksm-lan ksm-lan-banner ksm-book', text: t('o.lan', lanAddr) }) : null,
+      sess
+        ? h(
+            'div',
+            { class: 'ksm-acc-banner' },
+            h('span', { class: 'ksm-acc-as ksm-book', text: t('o.acc.as', sess.name) }),
+            btn(t('o.acc.logout'), {
+              color: 'var(--paper)',
+              cls: 'ksm-btn-sm',
+              onClick: () => {
+                clearToken(httpBase(lastUrl));
+                lobby = null;
+                l.close();
+                viewConnect();
+              },
+            }),
+          )
+        : null,
       list,
     );
 

@@ -186,7 +186,8 @@ export function validateClient(v: unknown): ClientMsg | null {
       case 'hello': {
         if (!isNum(v.v) || Math.floor(v.v) !== v.v || v.v < 0 || v.v > 1e6) return null;
         const join = sanitizeJoin(v.join);
-        return join ? { t: 'hello', v: v.v, join } : null;
+        if (!join) return null;
+        return typeof v.token === 'string' && v.token.length <= 300 ? { t: 'hello', v: v.v, join, token: v.token } : { t: 'hello', v: v.v, join };
       }
       case 'rooms':
         return { t: 'rooms' };

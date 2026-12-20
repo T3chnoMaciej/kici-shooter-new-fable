@@ -4,7 +4,7 @@
  * interfaces; each module implements them exactly and exports the listed factory.
  *
  *   net/game-client.ts   createOfflineClient(join, opts): IGameClient
- *                        connectOnline(url, join): Promise<ILobby>
+ *                        connectOnline(url, join, token?): Promise<ILobby>
  *   render/cat.ts        createCat(classId, cosmetics, quality): ICatModel
  *   render/weapons.ts    createWeaponMesh(id, skin): THREE.Object3D   (grip at origin, barrel along -Z, userData.muzzle = THREE.Vector3 local)
  *                        createViewModel(quality): IViewModel
@@ -383,8 +383,12 @@ export interface MenuDeps {
   /** Called after any settings change so the game can apply them live. */
   onSettingsChanged(s: Settings): void;
   startOffline(setup: OfflineSetup): void;
-  /** Connect to a server (ws url). Resolves with the lobby or rejects with a user-presentable error. */
-  connect(url: string): Promise<ILobby>;
+  /**
+   * Connect to a server (ws url). Resolves with the lobby or rejects with a user-presentable error.
+   * `token` = account session token (servers with accounts); a rejection with `.code === 'auth'`
+   * means the token is missing or expired.
+   */
+  connect(url: string, token?: string): Promise<ILobby>;
   /** Called when the user picked/created a room and the join succeeded. */
   startOnline(client: IGameClient): void;
   /** Fetch global leaderboard from a server base url (http). */

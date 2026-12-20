@@ -139,3 +139,18 @@ The game targets 60 fps on an Intel Iris Plus laptop.
 - Fullscreen helps; so does closing video calls and other heavy tabs.
 - Hosting a 12-cat LAN game costs some CPU. On a weak machine let the strongest computer host, or
   run the dedicated server (`npm start` or Docker) on another box.
+
+## Online server with accounts (Render)
+
+`render.yaml` describes the public server: one free web service (game server + web client) and a free
+Postgres database. Open https://render.com/deploy?repo=https://github.com/T3chnoMaciej/kici-shooter-new-fable
+and press Apply.
+
+- Accounts turn on when `DATABASE_URL` is set (or `KICI_ACCOUNTS=1` with file storage in `KICI_DATA_DIR`).
+  Registration closes after 10 accounts (`MAX_ACCOUNTS` in `src/server/index.ts`).
+- `HCAPTCHA_SITEKEY` + `HCAPTCHA_SECRET` (https://dashboard.hcaptcha.com) put a captcha on registration.
+  Without them registration works with no captcha. The desktop app cannot show the captcha (file:// page):
+  it sends players to the website to register, login works in the app.
+- Render's free Postgres expires 30 days after creation. `DATABASE_URL` can point at any Postgres
+  (for example Neon) to keep accounts longer.
+- The desktop apps connect to `PUBLIC_SERVER_URL` in `src/client/net/auth.ts`.

@@ -805,7 +805,7 @@ export interface MatchResult {
 }
 
 export type ClientMsg =
-  | { t: 'hello'; v: number; join: JoinInfo }
+  | { t: 'hello'; v: number; join: JoinInfo; /** Account session token (servers with accounts enabled). */ token?: string }
   | { t: 'rooms' }
   | { t: 'quick' }
   | { t: 'create'; opts: RoomOptions }

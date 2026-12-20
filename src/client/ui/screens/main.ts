@@ -5,6 +5,7 @@ import { rankForLevel } from '../../../shared/progression';
 import { MENU_SUBTITLES, MEME_POPUPS, SERIES_TITLES } from '../../../shared/texts';
 import { getLang, registerStrings, setLang, t, tr } from '../../i18n';
 import type { Profile } from '../../store';
+import { publisherMark, showPublisherSplashOnce } from '../publisher';
 import {
   BURST,
   CLOUD,
@@ -57,6 +58,8 @@ registerStrings({
   'm.card.open': { pl: 'Zobacz postępy', en: 'View progress' },
   'm.spine': { pl: 'KICI-SHOOTER 67', en: 'KICI-SHOOTER 67' },
   'm.lang': { pl: 'Język', en: 'Language' },
+  'm.plewapol': { pl: 'wydaje', en: 'published by' },
+  'm.plewapol.title': { pl: 'Grę wydaje Plewapol Games. Kotek podpisał umowę łapką.', en: 'Published by Plewapol Games. The cat signed the contract with a paw.' },
 });
 
 const LOGO = 'Kici-Shooter';
@@ -134,6 +137,9 @@ export function mainScreen(ctx: ScreenCtx): Screen {
   const { deps } = ctx;
   const p = ctx.profile();
   let disposePreview: (() => void) | null = null;
+
+  // Publisher card: once per page load, on top of the menu while it builds underneath (never awaited).
+  showPublisherSplashOnce();
 
   // --- logo ---------------------------------------------------------------
   const logo = h('h1', { class: 'ksm-logo', attrs: { 'aria-label': 'Kici-Shooter 67' } });
@@ -263,6 +269,7 @@ export function mainScreen(ctx: ScreenCtx): Screen {
     'footer',
     { class: 'ksm-cover-foot' },
     series,
+    h('span', { class: 'ksm-plewapol pwp-chip', title: t('m.plewapol.title') }, h('span', { class: 'pwp-chip-label', text: t('m.plewapol') }), publisherMark('sm')),
     h(
       'div',
       { class: 'ksm-publisher' },

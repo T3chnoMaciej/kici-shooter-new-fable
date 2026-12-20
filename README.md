@@ -1,5 +1,7 @@
 # Kici-Shooter 67
 
+Wydawca: Plewapol Games.
+
 > *To jest Psotka. Psotka ma karabin. Psotka nie lubi się dzielić.*
 
 A fast 3D arena shooter that looks like an innocent Polish picture book for toddlers and plays like
