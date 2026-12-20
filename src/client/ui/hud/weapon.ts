@@ -84,6 +84,7 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
   let openUntil = 0;
   let isOpen = false;
   let lastSuper = false;
+  slots[SLOT.SUPER].box.classList.add('kh-off');
   let lastClass: ClassId | '' = '';
   let lastAbility: AbilityId | '' = '';
   let lastCdSec = -1;

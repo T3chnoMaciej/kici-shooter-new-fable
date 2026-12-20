@@ -294,6 +294,7 @@ const hill: Solid[] = [
   // toy chest on the south wall
   box(-12, 0, 26, 9, 2.2, 4, 'wood', C.wood, NN),
   box(-12.2, 2.2, 25.8, 9.4, 0.3, 4.2, 'wood', C.woodLight), // lid (top 2.5)
+  box(-14.2, 0, 26.5, 2, 1.25, 2, 'book', C.purple, { label: 'GRUBA KSIĘGA WYMÓWEK' }), // step: floor -> chest lid
   ramp(-2.8, 0, 26.8, 5, 2.5, 3, 'x-', 'book', C.teal, { label: 'UCZYMY SIĘ DZIELIĆ (NIE)' }), // leaning book -> chest
   cyl(-6, 0, 19.5, 2.2, 1.9, 'plastic', C.blue, NN), // big drum
   cyl(-6, 1.9, 19.5, 2.0, 0.12, 'plastic', C.white, NN), // drum skin
@@ -309,15 +310,15 @@ const solids: Solid[] = [...shell, ...bed, ...west, ...centre, ...east, ...shelf
 // Spawns (12): tucked behind cover, facing into the room
 // ---------------------------------------------------------------------------
 const spawns: SpawnPoint[] = [
-  face(-24, 0, -20, -10, -12), // under the bed
+  face(-23, 0, -19, -10, -12), // under the bed
   face(-27.8, 0, -12.5, -15, -8), // nook between bed and dresser
   face(-1, 0, -26.5, -8, -14), // behind the standing books
   face(18, 0, -27.5, 8, -16), // north-east field
   face(28, 0, -17.5, 20, -14), // shelf alcove
-  face(26.5, 0, 9, 16, 4), // east floor
+  face(27.5, 0, 5, 16, 4), // east floor
   face(24, 0, 27, 20, 20), // inside the castle
   face(28.5, 3.0, 28, 20, 20), // castle deck corner
-  face(1.5, 0, 27.5, 2, 14), // south wall
+  face(5.5, 0, 27.5, 2, 14), // south wall
   face(-17, 0, 27, -10, 16), // south-west floor
   face(-23.5, 0, 12, -14, 12), // west lane
   face(-28.5, 3.0, 19.5, -20, 14), // on the U block
@@ -334,7 +335,7 @@ const pickups: PickupSpawn[] = [
   pickup('chonk', 23, 0, 24.5, 60, 20), // castle interior
   pickup('cream', -24, 3.0, -21, 60, 20), // on the bed
   pickup('milk', 0, 0, 0, 15), // under the bridge
-  pickup('milk', -22, 0, -3, 15),
+  pickup('milk', -20, 0, -3, 15),
   pickup('milk', 8, 0, -22, 15),
   pickup('milk', 25, 0, 0, 15),
   pickup('milk', -7, 0, 17, 15),

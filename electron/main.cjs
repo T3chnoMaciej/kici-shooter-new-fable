@@ -47,7 +47,9 @@ app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.enableSandbox();
+// enableSandbox() strips --no-sandbox from child processes, which makes Chromium refuse to start as root
+// (containers, CI). Every window is sandboxed through webPreferences anyway.
+if (!app.commandLine.hasSwitch('no-sandbox')) app.enableSandbox();
 
 const polish = () => app.getLocale().toLowerCase().startsWith('pl');
 const say = (pl, en) => (polish() ? pl : en);

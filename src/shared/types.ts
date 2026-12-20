@@ -816,7 +816,7 @@ export type ClientMsg =
   | { t: 'vote'; idx: number }
   | { t: 'class'; classId: ClassId }
   | { t: 'cosmetics'; cosmetics: Cosmetics }
-  | { t: 'ping'; c: number };
+  | { t: 'ping'; c: number; /** Optional: round trip time (ms) the client measured from the previous pong. */ rtt?: number };
 
 export type ServerMsg =
   | { t: 'welcome'; v: number; motd: string }

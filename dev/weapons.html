@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - weapons harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fffaf0; color: #2a2233; font-family: 'Baloo 2', 'Trebuchet MS', sans-serif; overflow: hidden; }
+      #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #info { position: fixed; left: 8px; top: 6px; font-size: 13px; font-weight: 800; background: #fffaf0; border: 2px solid #2a2233; border-radius: 10px; padding: 2px 10px; z-index: 5; white-space: pre; }
+      .tag { position: fixed; transform: translate(-50%, 0); font-size: 14px; font-weight: 800; background: #fffaf0; border: 2px solid #2a2233; border-radius: 9px; padding: 0 8px; white-space: nowrap; z-index: 4; }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+    <div id="info"></div>
+    <script type="module">
+      /*
+       * Dev harness for src/client/render/weapons.ts (+ viewmodel.ts)
+       *   ?mode=sheet&skin=<skin>&a=<deg>                 contact sheet of all 12 weapons
+       *   ?mode=mesh&id=<weapon>&skin=<skin>&a=<deg>      single weapon, three-quarter turntable view
+       *   ?mode=view&id=<weapon>&class=<classId>&skin=<skin>&state=idle|run|fire|reload|dance|zoom|spin&t=<s>
+       *        reload: t = reload progress 0..1. Optional &ammo=<n>&mz=1 (marker at getMuzzleWorld)
+       *   ?mode=view&cells=id:state:t[:class[:skin]],...&cols=3   several view models on one page
+       *   &anim=1 keeps animating (sheet / mesh spin, view live)
+       */
+      import * as THREE from 'three';
+      import { createWeaponMesh, createViewModel } from '/src/client/render/weapons.ts';
+      import { toonMaterial } from '/src/client/render/toon.ts';
+      import { WEAPONS } from '/src/shared/defs.ts';
+
+      const IDS = ['miauk47', 'klebkomiot', 'psikacze', 'laser', 'rybomiot', 'drapaki', 'kapciomiot', 'psik', 'ogorek', 'sledz', 'kupa', 'tecza'];
+      const P = new URLSearchParams(location.search);
+      const num = (k, d) => (P.has(k) ? Number(P.get(k)) : d);
+      const str = (k, d) => P.get(k) ?? d;
+      const mode = str('mode', 'sheet');
+      const skin = str('skin', 'default');
+      const anim = P.get('anim') === '1';
+      const info = document.getElementById('info');
+
+      const canvas = document.getElementById('gl');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(innerWidth, innerHeight, false);
+      renderer.autoClear = false;
+      renderer.info.autoReset = false;
+      const W = innerWidth;
+      const H = innerHeight;
+
+      const tag = (text, xPx, yPx) => {
+        const d = document.createElement('div');
+        d.className = 'tag';
+        d.textContent = text;
+        d.style.left = xPx + 'px';
+        d.style.top = yPx + 'px';
+        document.body.appendChild(d);
+      };
+      const lights = (scene) => {
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xe6d8c8, 1.6));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+        sun.position.set(-0.6, 1.3, 1);
+        scene.add(sun);
+      };
+
+      let frame = () => {};
+
+      if (mode === 'sheet' || mode === 'mesh') {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xfffaf0);
+        lights(scene);
+        const aDeg = num('a', 55);
+        const items = [];
+        const make = (id) => {
+          const tilt = new THREE.Group();
+          const turn = new THREE.Group();
+          tilt.rotation.x = 0.3;
+          turn.rotation.y = (aDeg * Math.PI) / 180;
+          const mesh = createWeaponMesh(id, skin);
+          turn.add(mesh);
+          tilt.add(turn);
+          scene.add(tilt);
+          items.push({ mesh, turn });
+          return tilt;
+        };
+        const fit = (obj, cx, cy, w, h, maxScale) => {
+          obj.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(obj);
+          const size = box.getSize(new THREE.Vector3());
+          const s = Math.min(w / size.x, h / size.y, maxScale);
+          obj.scale.setScalar(s);
+          obj.updateMatrixWorld(true);
+          box.setFromObject(obj);
+          const c = box.getCenter(new THREE.Vector3());
+          obj.position.x += cx - c.x;
+          obj.position.y += cy - c.y;
+          obj.position.z -= c.z;
+        };
+        let camera;
+        let tris = 0;
+        if (mode === 'sheet') {
+          const CW = 1;
+          const CH = (CW * 4 * H) / (W * 3);
+          camera = new THREE.OrthographicCamera(0, 4 * CW, 3 * CH, 0, -10, 10);
+          IDS.forEach((id, i) => {
+            const col = i % 4;
+            const row = Math.floor(i / 4);
+            const o = make(id);
+            fit(o, (col + 0.5) * CW, (2 - row + 0.56) * CH, CW * 0.84, CH * 0.66, 2.4);
+            tris += o.children[0].children[0].userData.tris;
+            tag(WEAPONS[id].name.pl, ((col + 0.5) * W) / 4, ((row + 1) * H) / 3 - 30);
+          });
+        } else {
+          const id = str('id', 'miauk47');
+          camera = new THREE.OrthographicCamera(-0.8, 0.8, (0.8 * H) / W, (-0.8 * H) / W, -10, 10);
+          const o = make(id);
+          fit(o, 0, 0, 1.3, (1.2 * H) / W, 6);
+          tris = o.children[0].children[0].userData.tris;
+          tag(`${WEAPONS[id].name.pl} (${skin})`, W / 2, H - 36);
+        }
+        let t = num('t', 0.3);
+        frame = (dt) => {
+          t += dt;
+          for (const it of items) {
+            it.mesh.userData.animate?.(t);
+            if (it.mesh.userData.spinNode) it.mesh.userData.spinNode.rotation.z = t * 3;
+            if (anim) it.turn.rotation.y += dt * 0.8;
+          }
+          renderer.info.reset();
+          renderer.clear();
+          renderer.render(scene, camera);
+          info.textContent = `${mode} skin=${skin}  calls=${renderer.info.render.calls}  tris(render)=${renderer.info.render.triangles}  tris(no hull)=${tris}`;
+        };
+      } else {
+        // ---- first-person view model over a simple pastel scene ----
+        const world = new THREE.Scene();
+        world.background = new THREE.Color(0xcfeaf5);
+        lights(world);
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), toonMaterial(0xbfe3b4));
+        ground.rotation.x = -Math.PI / 2;
+        world.add(ground);
+        const blocks = [
+          [-3, 0.6, -7, 1.2, 0xffd23f], [-1.2, 0.4, -9, 0.8, 0xff7eb6], [2.6, 0.75, -8, 1.5, 0x4c8fe6], [0.6, 0.3, -5.5, 0.6, 0xe8413c],
+          [-5, 1, -11, 2, 0x8b62d9], [5.5, 0.5, -12, 1, 0x59c46b], [-2.2, 1.6, -9, 0.8, 0x3fc1c0],
+        ];
+        for (const [x, y, z, s, c] of blocks) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), toonMaterial(c));
+          b.position.set(x, y, z);
+          b.rotation.y = x;
+          world.add(b);
+        }
+        const mainCam = new THREE.PerspectiveCamera(num('fov', 80), 16 / 9, 0.05, 200);
+        mainCam.position.set(0, 1.35, 0);
+        mainCam.rotation.set(-0.06, 0.1, 0, 'YXZ');
+        const overlay = new THREE.Scene();
+        const marker = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff00ff, depthTest: false }));
+        overlay.add(marker);
+        const showMz = P.get('mz') === '1';
+
+        const cellsSpec = P.has('cells')
+          ? P.get('cells').split(',').map((s) => s.split(':'))
+          : [[str('id', 'miauk47'), str('state', 'idle'), str('t', '0'), str('class', 'psotka'), skin]];
+        const cols = Math.min(num('cols', 3), cellsSpec.length);
+        const rows = Math.ceil(cellsSpec.length / cols);
+        const tw = Math.floor(W / cols);
+        const th = Math.floor(H / rows);
+        const q = str('q', 'high');
+        const cells = cellsSpec.map(([id, state = 'idle', t = '0', cls = str('class', 'psotka'), sk = skin], i) => {
+          const vm = createViewModel(q);
+          vm.setAspect(tw / th);
+          const def = WEAPONS[id];
+          const inp = {
+            weapon: id, skin: sk, classId: cls, speed: 0, onGround: true, velY: 0, zoom: false, spin: 0, reloading: false, reloadProgress: 0,
+            switching: false, lookDX: 0, lookDY: 0, dance67: false, ammo: num('ammo', def.clip || 3),
+          };
+          const step = (sec) => {
+            const n = Math.max(1, Math.round(sec * 120));
+            for (let k = 0; k < n; k++) vm.update(1 / 120, inp);
+          };
+          const T = Number(t);
+          step(0.7);
+          if (state === 'idle') step(T || 0.01);
+          else if (state === 'run') { inp.speed = 6.2; step(T || 0.4); }
+          else if (state === 'fire') { vm.fire(); step(T || 0.02); }
+          else if (state === 'reload') { inp.reloading = true; inp.reloadProgress = T || 0.5; step(0.05); }
+          else if (state === 'dance') { inp.dance67 = true; step(T || 0.5); }
+          else if (state === 'zoom') { inp.zoom = true; step(T || 0.5); }
+          else if (state === 'spin') { inp.spin = 1; step(T || 0.3); }
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          tag(`${id} / ${state} t=${t} / ${cls}`, col * tw + tw / 2, row * th + th - 32);
+          return { vm, inp, x: col * tw, y: H - (row + 1) * th, live: anim && state !== 'reload' };
+        });
+        mainCam.aspect = tw / th;
+        mainCam.updateProjectionMatrix();
+        mainCam.updateMatrixWorld(true);
+        const mz = new THREE.Vector3();
+        let fireAcc = 0;
+        frame = (dt) => {
+          renderer.setScissorTest(true);
+          let calls = 0;
+          let tris = 0;
+          fireAcc += dt;
+          for (const c of cells) {
+            if (c.live) {
+              if (fireAcc > 0.5 && P.get('autofire') === '1') c.vm.fire();
+              c.vm.update(dt, c.inp);
+            }
+            renderer.setViewport(c.x, c.y, tw, th);
+            renderer.setScissor(c.x, c.y, tw, th);
+            renderer.clear();
+            renderer.render(world, mainCam);
+            renderer.clearDepth();
+            renderer.info.reset();
+            renderer.render(c.vm.scene, c.vm.camera);
+            calls = Math.max(calls, renderer.info.render.calls);
+            tris = Math.max(tris, renderer.info.render.triangles);
+            if (showMz) {
+              c.vm.getMuzzleWorld(mainCam, mz);
+              marker.position.copy(mz);
+              renderer.render(overlay, mainCam);
+            }
+          }
+          if (fireAcc > 0.5) fireAcc = 0;
+          renderer.setScissorTest(false);
+          info.textContent = `view model: max calls=${calls}  max tris=${tris}`;
+        };
+      }
+
+      frame(0);
+      frame(0);
+      window.__ready = true;
+      if (anim) {
+        let last = performance.now();
+        const loop = (now) => {
+          frame(Math.min(0.05, (now - last) / 1000));
+          last = now;
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+    </script>
+  </body>
+</html>

@@ -132,7 +132,7 @@ function aim(sim: GameSim, id: number, target: Vec3): { yaw: number; pitch: numb
 /** Pulls the trigger for one tick at `target`, then releases for one tick. Returns the events of both ticks. */
 function tap(sim: GameSim, id: number, target: Vec3, extra: Partial<InputCmd> = {}): GameEvent[] {
   const a = aim(sim, id, target);
-  input(sim, id, { ...a, buttons: BTN.FIRE, ...extra });
+  input(sim, id, { ...a, ...extra, buttons: BTN.FIRE | (extra.buttons ?? 0) });
   const ev = step(sim);
   input(sim, id, { ...a, ...extra, buttons: (extra.buttons ?? 0) & ~BTN.FIRE });
   for (const e of step(sim)) ev.push(e);
@@ -831,7 +831,8 @@ describe('sim: explosive fish', () => {
     }
     expect(boom).toBeDefined();
     expect(bounced).toBe(true);
-    expect(ticks).toBe(secToTicks(WEAPONS.sledz.projectile!.fuseS));
+    // the fuse counts flight ticks and the herring already flew during the tick it was thrown
+    expect(ticks).toBe(secToTicks(WEAPONS.sledz.projectile!.fuseS) - 1);
     expect(boom!.kind).toBe('fish');
     expect(boom!.by).toBe(a);
     expect(boom!.r).toBe(WEAPONS.sledz.projectile!.splashRadius);
@@ -857,21 +858,34 @@ describe('sim: explosive fish', () => {
     const a = join(sim, 'psotka', 'A');
     const b = join(sim, 'zmyk', 'B');
     place(sim, a, 5, 0);
-    place(sim, b, 5, -3, 0);
+    place(sim, b, 30, -30, 0);
     draw(sim, a, SLOT.FISH);
-    // straight down: it lands at the thrower's feet and stays there
-    input(sim, a, { pitch: -1.5, buttons: BTN.FIRE });
+    input(sim, a, { pitch: -0.5, buttons: BTN.FIRE });
     step(sim);
-    input(sim, a, { pitch: -1.5 });
+    input(sim, a, { pitch: -0.5 });
+    const fuse = secToTicks(WEAPONS.sledz.projectile!.fuseS);
     let ev: GameEvent[] = [];
-    for (let i = 0; i < 200 && ofType(ev, 'explode').length === 0; i++) ev = step(sim);
+    let bx = 0;
+    let bz = 0;
+    for (let i = 0; i < 200 && ofType(ev, 'explode').length === 0; i++) {
+      const fish = sim.entsNet().find((e) => e.k === 'sledz');
+      // the herring lies on the floor and is about to go off: thrower 1 m away, victim 3 m away
+      // (a cat touching the fish would set it off as a direct hit)
+      if (fish && fish.age === fuse - 1) {
+        bx = fish.pos[0];
+        bz = fish.pos[2] - 3;
+        place(sim, a, fish.pos[0] + 1, fish.pos[2]);
+        place(sim, b, bx, bz, 0);
+      }
+      ev = step(sim);
+    }
     const boom = ofType(ev, 'explode')[0];
     const pd = WEAPONS.sledz.projectile!;
     const hitA = ofType(ev, 'hit').find((h) => h.on === a)!;
     const hitB = ofType(ev, 'hit').find((h) => h.on === b)!;
     expect(hitA.by).toBe(a);
     // victim B: distance from the blast centre to the nearest point of its body axis
-    const dB = Math.hypot(5 - boom.pos[0], Math.max(0, 0.15 - boom.pos[1]), -3 - boom.pos[2]);
+    const dB = Math.hypot(bx - boom.pos[0], Math.max(0, 0.15 - boom.pos[1]), bz - boom.pos[2]);
     expect(CLASSES.zmyk.hp - sim.getPlayer(b)!.hp).toBeCloseTo(pd.splashDamage * (1 - (0.8 * dB) / pd.splashRadius), 0);
     expect(hitB.dmg).toBeGreaterThan(hitA.dmg);
     // thrower: closer, but only selfDamageMul of it (minus armor)
@@ -909,7 +923,8 @@ describe('sim: explosive fish', () => {
     }
     expect(bounces).toBeGreaterThanOrEqual(1);
     expect(maxYAfterBounce).toBeGreaterThan(0.4);
-    expect(boomTick).toBe(secToTicks(WEAPONS.rybomiot.projectile!.fuseS));
+    // the fish already flew during the tick it was fired
+    expect(boomTick).toBe(secToTicks(WEAPONS.rybomiot.projectile!.fuseS) - 1);
     expect(ofType(ev, 'explode')[0]).toMatchObject({ kind: 'fish', by: a, r: WEAPONS.rybomiot.projectile!.splashRadius });
     expect(sim.debugCountEnts('fishshot')).toBe(0);
   });
@@ -937,15 +952,21 @@ describe('sim: explosive fish', () => {
   it('own explosions launch the shooter (fish jump) and hurt Rybka only half', () => {
     const sim = mk();
     const r = join(sim, 'rybka', 'R');
-    place(sim, r, 5, 0);
-    input(sim, r, { pitch: -1.5, buttons: BTN.FIRE });
+    place(sim, r, 5, 30, 0);
+    input(sim, r, { pitch: -0.25, buttons: BTN.FIRE });
     let ev = step(sim);
-    input(sim, r, { pitch: -1.5 });
-    for (let i = 0; i < 30 && ofType(ev, 'explode').length === 0; i++) ev = step(sim);
+    input(sim, r, { pitch: -0.25 });
+    const pd = WEAPONS.rybomiot.projectile!;
+    const fuse = secToTicks(pd.fuseS);
+    for (let i = 0; i < 200 && ofType(ev, 'explode').length === 0; i++) {
+      const fish = sim.entsNet().find((e) => e.k === 'fishshot');
+      // the fish lies on the floor and is about to go off: stand right next to it (not on it)
+      if (fish && fish.age === fuse - 1) place(sim, r, fish.pos[0] + 0.8, fish.pos[2]);
+      ev = step(sim);
+    }
     expect(ofType(ev, 'explode').length).toBe(1);
     const p = sim.getPlayer(r)!;
     expect(p.core.vel.y).toBeGreaterThan(5);
-    const pd = WEAPONS.rybomiot.projectile!;
     const lost = CLASSES.rybka.hp - p.hp + (CLASSES.rybka.armor - p.armor);
     expect(lost).toBeLessThanOrEqual(pd.splashDamage * pd.selfDamageMul * 0.5 + 1e-6);
     expect(lost).toBeGreaterThan(5);
@@ -969,6 +990,7 @@ describe('sim: explosive fish', () => {
     expect(sim.debugCountEnts('drapak')).toBe(0);
     // a miss sticks into the wall with an impact event
     place(sim, a, -8, 15);
+    step(sim, 40); // the rpm delay between bursts
     ev = tap(sim, a, { x: -8, y: 1.2, z: 20 });
     for (const e of step(sim, 20)) ev.push(e);
     expect(ofType(ev, 'impact').filter((i) => i.w === 'drapaki').length).toBe(3);
@@ -1108,6 +1130,7 @@ describe('sim: poop mines', () => {
     place(sim, c, 5, 12);
     step(sim, 70);
     expect(sim.debugCountEnts('mine')).toBe(1);
+    weaken(sim, b, 30); // 3 m from the mine: the blast alone would not finish a healthy cat
     let ev = tap(sim, c, { x: 5, y: 0.12, z: 0 });
     for (const e of step(sim, 3)) ev.push(e);
     const boom = ofType(ev, 'explode')[0];
@@ -1291,6 +1314,7 @@ describe('sim: abilities', () => {
     const v = join(s2, 'zmyk', 'V');
     place(s2, r, 5, 10);
     place(s2, v, 5, -5);
+    weaken(s2, v, 10); // any fish of the rain finishes it
     const t2 = aim(s2, r, { x: 5, y: 0, z: -5 });
     input(s2, r, { ...t2, buttons: BTN.ABILITY });
     const ev2 = step(s2, 160);
@@ -1415,16 +1439,18 @@ describe('sim: passives', () => {
       place(sim, a, 5, 0);
       place(sim, b, 7, 0);
       const p = sim.debugPlayer(b);
-      p.hp = 500;
+      const hp0 = p.hp; // no overheal: it would melt away during the tick and skew the ratio
       p.armor = 0;
       input(sim, a, { buttons: BTN.ABILITY });
       step(sim);
-      return { lost: 500 - p.hp, vx: p.core.vel.x };
+      return { lost: hp0 - p.hp, vx: p.core.vel.x };
     };
     const normal = run('psotka');
     const heavy = run('babel');
     expect(heavy.lost).toBeCloseTo(normal.lost * 0.75, 6);
-    expect(heavy.vx).toBeCloseTo(normal.vx * 0.4, 6);
+    // the push goes from the belly (0.6 m up) to the chest (0.75 m * scale), which sits higher on a big cat
+    const kx = (cls: ClassId): number => 2 / Math.hypot(2, 0.75 * CLASSES[cls].scale - 0.6);
+    expect(heavy.vx / kx('babel')).toBeCloseTo((normal.vx / kx('psotka')) * 0.4, 6);
   });
 
   it('Zmyk lands silently, everybody else thumps', () => {
@@ -1480,8 +1506,8 @@ describe('sim: pickups', () => {
     expect(p.hp).toBeCloseTo(195, 1);
     expect(p.hp).toBeLessThanOrEqual(MAX_OVERHEAL);
     // at 200 the cream is not taken
-    p.hp = MAX_OVERHEAL;
     step(sim, 2);
+    p.hp = MAX_OVERHEAL;
     expect(ofType(grab(sim, a, 'cream'), 'pickup').length).toBe(0);
   });
 
@@ -1605,7 +1631,8 @@ describe('sim: pickups', () => {
     place(sim, a, 5, 10);
     place(sim, b, 5, 0);
     place(sim, c, 5, -8);
-    ev = tap(sim, a, bodyOf(sim, b), { weapon: SLOT.PRIMARY });
+    // aim level (head height): a shot at the body would dive into the floor before the second cat
+    ev = tap(sim, a, headOf(sim, b), { weapon: SLOT.PRIMARY });
     const hits = ofType(ev, 'hit');
     expect(hits.map((h) => h.on).sort()).toEqual([b, c].sort());
     const kills = ofType(ev, 'kill');
@@ -1797,6 +1824,7 @@ describe('sim: spawning', () => {
     const sim = mk();
     const a = join(sim, 'psotka', 'A');
     const b = join(sim, 'psotka', 'B');
+    sim.drainEvents(); // forget the spawns of the joins
     for (let round = 0; round < 12; round++) {
       // enemy camps the (-36, -36) corner
       place(sim, a, -34, -34);

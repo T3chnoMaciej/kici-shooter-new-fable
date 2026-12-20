@@ -1,0 +1,22 @@
+# The image is built from: package.json, package-lock.json, index.html, vite.config.ts, tsconfig.json, public/, src/
+node_modules
+dist
+dist-server
+release
+data
+.git
+.github
+.vite
+build
+electron
+electron-builder.yml
+docs
+dev
+tests
+tools
+test-results
+README.md
+Dockerfile
+.dockerignore
+*.log
+.DS_Store

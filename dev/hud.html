@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - HUD harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe6ff; }
+      #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #hud-root { position: fixed; inset: 0; }
+      #bench { position: fixed; left: 8px; top: 34px; z-index: 99; font: 700 13px monospace; color: #2a2233; background: #fffaf0; border: 2px solid #2a2233; border-radius: 8px; padding: 2px 8px; display: none; }
+      .sheet { display: block; border: 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="bg"></canvas>
+    <div id="hud-root"></div>
+    <div id="bench"></div>
+    <script type="module">
+      /*
+       * Dev harness for src/client/ui/hud.ts with a scripted MOCK WorldView (8 cats).
+       *   ?state=play|lowhp|scope|pooped|mode67|dead|scoreboard|chat|emotes|pause|warmup|killstorm|result|vote
+       *   &lang=pl|en  &online=1  &class=<id>  &chaos=0..1  &xh=dynamic|dot|cross|paw  &next=1 (vote resolved)
+       *   &bench=1   runs 2000 update() calls first and prints the average cost
+       *   ?sheet=play,dead[&size=1280x720]   contact sheet: one iframe per state, started in sync
+       * Keys: Tab scoreboard, Enter chat, B emote wheel, Esc pause, K frag, H get hit.
+       */
+      import { createHud } from '/src/client/ui/hud.ts';
+      import { setLang } from '/src/client/i18n.ts';
+      import { defaultProfile, defaultSettings } from '/src/client/store.ts';
+      import { CLASSES, CLASS_IDS, WEAPONS } from '/src/shared/defs.ts';
+      import { MAPS, MAP_IDS } from '/src/shared/maps/index.ts';
+      import { PF, KF } from '/src/shared/types.ts';
+      import { levelFromXp, unlocksAtLevel, xpForMatch } from '/src/shared/progression.ts';
+
+      const P = new URLSearchParams(location.search);
+      const state = P.get('state') || 'play';
+      const lang = P.get('lang') === 'en' ? 'en' : 'pl';
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      if (P.get('sheet')) sheet();
+      else run();
+
+      function sheet() {
+        document.getElementById('bg').remove();
+        const size = (P.get('size') || '1280x720').split('x');
+        const frames = P.get('sheet').split(',').map((s) => {
+          const f = document.createElement('iframe');
+          f.className = 'sheet';
+          f.style.width = size[0] + 'px';
+          f.style.height = size[1] + 'px';
+          const q = new URLSearchParams(P);
+          q.delete('sheet');
+          q.delete('size');
+          q.set('state', s);
+          f.src = '?' + q.toString();
+          document.body.appendChild(f);
+          return f;
+        });
+        let started = false;
+        const poll = setInterval(() => {
+          const w = frames.map((f) => f.contentWindow);
+          if (!started && w.every((x) => x && x.__loaded)) {
+            started = true;
+            w.forEach((x) => x.__go());
+          }
+          if (started && w.every((x) => x.__ready)) {
+            clearInterval(poll);
+            window.__ready = true;
+          }
+        }, 50);
+      }
+
+      async function run() {
+        setLang(lang);
+        const settings = defaultSettings();
+        settings.lang = lang;
+        settings.showFps = true;
+        if (P.get('chaos')) settings.chaos = Number(P.get('chaos'));
+        if (P.get('xh')) settings.crosshair = P.get('xh');
+        const profile = defaultProfile();
+        profile.name = 'Mruczek43';
+
+        const map = MAPS[P.get('map')] || MAPS[MAP_IDS[0]];
+        const localClass = P.get('class') || (state === 'scope' ? 'wasik' : 'psotka');
+        const names = ['Mruczek43', 'Pani Kierowniczka', 'xX_Kuweta_Xx', 'Bąbel Śmietankowy', 'Żółw', 'SigmaKot67', 'Dachowiec z Trzeciego', 'Kluska'];
+        const titles = ['kociak', 'kuweta', 'chrupek', 'sigma', 'sixseven', 'trzecia', 'szklanka', 'rodzic'];
+        const levels = [12, 34, 7, 67, 3, 21, 45, 1];
+        const kills = [9, 14, 6, 11, 2, 8, 5, 0];
+        const deaths = [5, 4, 9, 6, 12, 7, 8, 14];
+        const hps = [84, 80, 35, 130, 64, 100, 18, 90];
+        const roster = names.map((name, i) => ({
+          id: i + 1,
+          name,
+          classId: i === 0 ? localClass : CLASS_IDS[i % CLASS_IDS.length],
+          cosmetics: { hat: 'none', skin: 'default', title: titles[i] },
+          bot: i > 2,
+          level: levels[i],
+          kills: kills[i],
+          deaths: deaths[i],
+          score: kills[i] * 67 + (i % 3) * 33,
+          streak: 0,
+          ping: [38, 43, 120, 0, 0, 0, 0, 0][i],
+        }));
+        const spots = [[0, 0, 0], [-3.2, 0, -7], [2.8, 0, -9.5], [0.3, 0, -15], [-8, 0, -19], [7, 1.2, -23], [11, 0, -31], [-13, 0, -33]];
+        const players = new Map(
+          roster.map((r, i) => [
+            r.id,
+            { id: r.id, pos: { x: spots[i][0], y: spots[i][1], z: spots[i][2] }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, flags: PF.ALIVE | PF.GROUND, pw: 0, weapon: CLASSES[r.classId].loadout[0], hp: hps[i], emote: '', isLocal: i === 0, roster: r },
+          ]),
+        );
+        const cls = CLASSES[localClass];
+        const [w0, w1, w2] = cls.loadout;
+        const core = {
+          classId: localClass, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, onGround: true, crouch: 0, jumpsUsed: 0, lastButtons: 0,
+          speedMul: 1, jumpMul: 1, gravMul: 1, maxJumps: cls.maxJumps, frozen: false, weapon: 0, switchTo: -1, switchT: 0,
+          ammo: [Math.ceil(WEAPONS[w0].clip * 0.7), WEAPONS[w1].clip, 0, cls.fish, cls.mines, 0],
+          reserve: [WEAPONS[w0].reserve, WEAPONS[w1].reserve, 0, 0, 0, 0],
+          weapons: [w0, w1, w2, 'sledz', 'kupa', ''],
+          reloadT: 0, fireCd: 0, shots: 0, sinceShot: 99, burstLeft: 0, spin: 0, zoom: false, fireRateMul: 1, abilityCd: 5 * 60, abilityT: 0, emoteT: 0, emote: '',
+        };
+        const local = {
+          id: 1, core, renderPos: { x: 0, y: 0, z: 0 }, eye: { x: 0, y: 1.28, z: 0 }, hp: 84, armor: 35, alive: true, respawnS: 0, killerId: -1,
+          powerups: { zoomies: 0, mode67: 0, chonk: 0 }, nextClass: localClass, pooped: 0, revealed: [], spread: 0.014, kickPitch: 0, kickYaw: 0,
+        };
+        const match = { phase: 'live', timeLeft: 247.3, mapId: map.id, fragLimit: 30, podium: [], voteOptions: [], voteCounts: [], nextMap: '' };
+        const view = {
+          serverTick: 0, map, match, localId: 1, local, players, ents: [], pickups: [], roster, ping: 43, online: P.get('online') === '1',
+          room: { id: 'r1', name: 'Pokój Babci Halinki', mapId: map.id, players: 3, bots: 5, maxPlayers: 8, phase: 'live', private: false },
+        };
+        const out = { x: 0, y: 0, dist: 0 };
+        const project = (w) => {
+          const dz = -w.z;
+          if (dz < 0.3) return null;
+          const f = innerHeight * 0.62;
+          out.x = innerWidth / 2 + (w.x / dz) * f;
+          out.y = innerHeight * 0.5 - ((w.y - 1.28) / dz) * f;
+          out.dist = Math.hypot(w.x, w.y - 1.28, w.z);
+          return out;
+        };
+        const frame = { view, thirdPerson: false, pointerLocked: true, fps: 60, project, visibleIds: new Set([2, 3, 4, 5, 6, 7, 8]) };
+
+        drawBackground(players, project);
+        addEventListener('resize', () => drawBackground(players, project));
+
+        const noop = () => {};
+        const audio = { unlock: noop, setVolumes: noop, setListener: noop, play: noop, weaponFire: noop, voice: noop, music: noop, setIntensity: noop, loop: () => noop, update: noop };
+        let paused = false;
+        let hud = null;
+        const ev = (e) => hud.onEvent(e, view);
+        const kill = (by, on, cause, flags = 0, streak = 1, multi = 1) => ev({ t: 'kill', by, on, cause, flags, streak, multi, pos: [0, 0, 0], dist: 10 });
+        const chat = (by, text, kind = 'chat') => ev({ t: 'chat', by, name: roster[by - 1].name, text, kind });
+        hud = createHud(document.getElementById('hud-root'), {
+          audio,
+          getProfile: () => profile,
+          getSettings: () => settings,
+          sendChat: (text) => chat(1, text),
+          vote: (i) => { match.voteCounts[i] = (match.voteCounts[i] || 0) + 1; },
+          resume: () => { paused = false; hud.setPaused(false); },
+          openSettings: () => console.log('openSettings'),
+          openCats: () => console.log('openCats'),
+          quitToMenu: () => console.log('quitToMenu'),
+          emote: (id) => console.log('emote', id),
+        });
+        hud.reset();
+        hud.show();
+
+        // mock result
+        const standings = roster.slice().sort((a, b) => b.kills - a.kills).map((r) => ({ id: r.id, name: r.name, bot: r.bot, classId: r.classId, kills: r.kills, deaths: r.deaths, score: r.score }));
+        const result = { mapId: map.id, standings, you: { place: 3, kills: 9, deaths: 5, headshots: 4, bestStreak: 5, true67: 1, score: 803, poopKills: 1, fishKills: 2, meleeKills: 1, damage: 1420 }, durationS: 367 };
+        let L = 2;
+        while (L < 60 && !unlocksAtLevel(L).length) L++;
+        let xpAcc = 0;
+        while (levelFromXp(xpAcc).level < L) xpAcc += 25;
+        profile.xp = xpAcc + 140;
+        const xp = { ...xpForMatch(result.you, 8), levelBefore: L - 1, levelAfter: L };
+        const showResult = () => {
+          hud.showResult(result, xp, map);
+          for (let i = 0; i < 14; i++) hud.update(0.5, frame);
+        };
+
+        const base = () => {
+          kill(2, 5, 'miauk47', KF.HEADSHOT, 3, 1);
+          kill(4, 3, 'kupa', KF.POOP, 1, 1);
+          chat(2, 'kto zostawił kupę przy lodówce??');
+          chat(6, 'six seven', 'bot');
+          ev({ t: 'join', id: 9, name: 'Pierożek', bot: false });
+        };
+        let freeze = false;
+        const actions = {
+          play() {
+            base();
+            kill(1, 3, 'miauk47', KF.HEADSHOT, 2, 1);
+            hud.hitMarker(true, true);
+            ev({ t: 'pickup', by: 1, kind: 'milk', idx: 0, pos: [0, 0, 0] });
+          },
+          lowhp() {
+            base();
+            local.hp = 22;
+            local.armor = 0;
+            core.ammo[0] = 3;
+            core.abilityCd = 0;
+            hud.flashDamage(40, 0.9);
+          },
+          scope() {
+            base();
+            core.zoom = true;
+            core.abilityCd = 20 * 60;
+            core.abilityT = 3 * 60;
+            local.spread = 0.001;
+            local.revealed = [4, 7];
+            frame.visibleIds.delete(7);
+          },
+          pooped() {
+            base();
+            local.pooped = 3.4;
+            local.hp = 58;
+          },
+          mode67() {
+            base();
+            local.powerups.mode67 = 7.2;
+            local.powerups.zoomies = 2.4;
+            local.powerups.chonk = 11;
+            local.hp = 67;
+            core.weapons[5] = 'tecza';
+            core.ammo[5] = 6;
+            core.weapon = 5;
+          },
+          dead() {
+            base();
+            local.alive = false;
+            local.hp = 0;
+            local.respawnS = 1.8;
+            local.killerId = 4;
+            kill(4, 1, 'rybomiot', KF.REVENGE, 4, 1);
+          },
+          scoreboard() {
+            base();
+            hud.setScoreboard(true);
+          },
+          chat() {
+            base();
+            chat(3, 'gg ez (żartuję, było trudno)');
+            chat(1, 'Zażółć gęślą jaźń! Kto ma Rybomiot, ten wygrywa. Taka jest prawda i nie ma co dyskutować.');
+            ev({ t: 'leave', id: 9, name: 'Pierożek' });
+            hud.openChat();
+            const input = document.querySelector('.kh-chat-input');
+            if (input) input.value = 'oddaj śledzia';
+          },
+          emotes() {
+            base();
+            hud.setEmoteWheel(true);
+            document.dispatchEvent(new MouseEvent('mousemove', { movementX: 72, movementY: -66 }));
+          },
+          pause() {
+            base();
+            paused = true;
+            hud.setPaused(true);
+          },
+          warmup() {
+            match.phase = 'warmup';
+            match.timeLeft = 2.4;
+            core.frozen = true;
+            freeze = true;
+          },
+          killstorm() {
+            base();
+            kill(1, 2, 'miauk47', KF.HEADSHOT | KF.FIRST_BLOOD, 5, 2);
+            kill(1, 5, 'sledz', 0, 6, 3);
+            kill(1, 7, 'ogorek', KF.TRUE67 | KF.BACKSTAB | KF.HEADSHOT, 7, 4);
+            ev({ t: 'true67', by: 1 });
+            ev({ t: 'announce', key: 'one_minute', by: -1 });
+            hud.flashDamage(25, -1.2);
+            hud.hitMarker(true, true);
+          },
+          result() {
+            match.phase = 'end';
+            match.timeLeft = 6;
+            match.podium = [2, 4, 1];
+            freeze = true;
+            showResult();
+          },
+          vote() {
+            match.phase = 'end';
+            showResult();
+            match.phase = 'vote';
+            match.timeLeft = 8.4;
+            match.voteOptions = [MAP_IDS[1 % MAP_IDS.length], map.id, MAP_IDS[MAP_IDS.length - 1]];
+            match.voteCounts = [3, 1, 2];
+            hud.update(0.016, frame);
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }));
+            if (P.get('next')) match.nextMap = match.voteOptions[0];
+          },
+        };
+
+        addEventListener('keydown', (e) => {
+          if (hud.capturesInput) return;
+          if (e.code === 'Tab') { e.preventDefault(); hud.setScoreboard(true); }
+          else if (e.code === 'KeyB') hud.setEmoteWheel(true);
+          else if (e.code === 'Escape') { paused = !paused; hud.setPaused(paused); }
+          else if (e.code === 'Enter') requestAnimationFrame(() => hud.openChat());
+          else if (e.code === 'KeyK') { kill(1, 2 + Math.floor(Math.random() * 7), 'miauk47', Math.random() < 0.4 ? KF.HEADSHOT : 0, 1 + Math.floor(Math.random() * 6), 1); hud.hitMarker(false, true); }
+          else if (e.code === 'KeyH') { local.hp = Math.max(1, local.hp - 17); hud.flashDamage(17, Math.random() * 6 - 3); }
+        });
+        addEventListener('keyup', (e) => {
+          if (e.code === 'Tab') hud.setScoreboard(false);
+          else if (e.code === 'KeyB') hud.setEmoteWheel(false);
+        });
+
+        let last = performance.now();
+        const loop = (now) => {
+          const dt = Math.min(0.1, (now - last) / 1000);
+          last = now;
+          if (!freeze) match.timeLeft = Math.max(match.phase === 'vote' ? 5.2 : 0, match.timeLeft - dt);
+          if (dt > 0) frame.fps += (1 / dt - frame.fps) * 0.1;
+          hud.update(dt, frame);
+          requestAnimationFrame(loop);
+        };
+
+        await Promise.all(['800 20px "Baloo 2"', '700 20px "Baloo 2"', '400 20px "Patrick Hand"', '400 20px "Anton"', '700 20px "Comic Neue"'].map((f) => document.fonts.load(f, 'ąę67')));
+        hud.update(0.016, frame);
+        await sleep(150);
+
+        if (P.get('bench')) {
+          const N = 2000;
+          const saved = { hp: local.hp, ammo: core.ammo[0], time: match.timeLeft, xs: [...players.values()].map((p) => p.pos.x) };
+          for (let i = 0; i < 200; i++) hud.update(1 / 60, frame);
+          const t0 = performance.now();
+          for (let i = 0; i < N; i++) {
+            if (i % 40 === 0) {
+              local.hp = 30 + ((i / 40) % 70);
+              core.ammo[0] = 30 - ((i / 40) % 30);
+            }
+            match.timeLeft -= 1 / 60;
+            local.spread = 0.01 + (i % 30) * 0.001;
+            let k = 0;
+            for (const p of players.values()) if (!p.isLocal) p.pos.x += Math.sin(i * 0.05 + k++) * 0.02;
+            hud.update(1 / 60, frame);
+          }
+          const ms = (performance.now() - t0) / N;
+          local.hp = saved.hp;
+          core.ammo[0] = saved.ammo;
+          match.timeLeft = saved.time;
+          let k = 0;
+          for (const p of players.values()) p.pos.x = saved.xs[k++];
+          const box = document.getElementById('bench');
+          box.style.display = 'block';
+          box.textContent = `update() avg ${ms.toFixed(4)} ms over ${N} calls`;
+          console.log(box.textContent);
+        }
+
+        window.__go = () => {
+          (actions[state] || actions.play)();
+          last = performance.now();
+          requestAnimationFrame(loop);
+          setTimeout(() => { window.__ready = true; }, 720);
+        };
+        window.__loaded = true;
+        if (window.parent === window) window.__go();
+      }
+
+      /** Busy pastel backdrop: sky, clouds, ground, toy blocks and blob cats where the mock players stand. */
+      function drawBackground(players, project) {
+        const c = document.getElementById('bg');
+        const W = (c.width = innerWidth);
+        const H = (c.height = innerHeight);
+        const g = c.getContext('2d');
+        const sky = g.createLinearGradient(0, 0, 0, H * 0.55);
+        sky.addColorStop(0, '#8fd0ff');
+        sky.addColorStop(1, '#fff1d0');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, W, H);
+        g.fillStyle = '#ffe27a';
+        g.beginPath();
+        g.arc(W * 0.82, H * 0.16, H * 0.08, 0, 7);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        for (let i = 0; i < 7; i++) {
+          const x = ((i * 0.17 + 0.05) % 1) * W;
+          const y = H * (0.08 + ((i * 37) % 30) / 100);
+          for (let k = 0; k < 4; k++) {
+            g.beginPath();
+            g.arc(x + k * H * 0.035, y + (k % 2) * H * 0.012, H * 0.035, 0, 7);
+            g.fill();
+          }
+        }
+        const ground = g.createLinearGradient(0, H * 0.5, 0, H);
+        ground.addColorStop(0, '#a8dba0');
+        ground.addColorStop(1, '#7cc783');
+        g.fillStyle = ground;
+        g.fillRect(0, H * 0.5, W, H * 0.5);
+        g.lineWidth = Math.max(2, H / 240);
+        g.strokeStyle = '#2a2233';
+        const cols = ['#e8413c', '#ffd23f', '#4c8fe6', '#ff7eb6', '#8b62d9', '#ff8a3c', '#3fc1c0'];
+        for (let i = 0; i < 16; i++) {
+          const s = H * (0.07 + ((i * 53) % 16) / 100);
+          const x = ((i * 0.071 + 0.02) % 1) * W;
+          const y = H * 0.5 - s * 0.55 + ((i * 29) % 9) * H * 0.012;
+          g.fillStyle = cols[i % cols.length];
+          g.fillRect(x, y, s, s);
+          g.strokeRect(x, y, s, s);
+          g.fillStyle = 'rgba(255,255,255,.75)';
+          g.font = `800 ${Math.round(s * 0.6)}px sans-serif`;
+          g.fillText('67KICI'[i % 6], x + s * 0.28, y + s * 0.72);
+        }
+        for (let i = 0; i < 40; i++) {
+          g.fillStyle = i % 2 ? '#fff6a8' : '#ffb7d5';
+          g.beginPath();
+          g.arc(((i * 0.137) % 1) * W, H * (0.56 + ((i * 0.31) % 0.42)), H * 0.008, 0, 7);
+          g.fill();
+        }
+        for (const p of players.values()) {
+          if (p.isLocal) continue;
+          const feet = project({ x: p.pos.x, y: p.pos.y, z: p.pos.z });
+          if (!feet) continue;
+          const fx = feet.x;
+          const fy = feet.y;
+          const head = project({ x: p.pos.x, y: p.pos.y + 1.5, z: p.pos.z });
+          const hgt = fy - head.y;
+          const col = '#' + CLASSES[p.roster.classId].colors.fur.toString(16).padStart(6, '0');
+          g.fillStyle = '#' + CLASSES[p.roster.classId].colors.outfit.toString(16).padStart(6, '0');
+          g.beginPath();
+          g.ellipse(fx, fy - hgt * 0.28, hgt * 0.2, hgt * 0.28, 0, 0, 7);
+          g.fill();
+          g.stroke();
+          g.fillStyle = col;
+          g.beginPath();
+          g.arc(fx, fy - hgt * 0.72, hgt * 0.27, 0, 7);
+          g.fill();
+          g.stroke();
+        }
+      }
+    </script>
+  </body>
+</html>

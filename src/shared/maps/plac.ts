@@ -64,9 +64,13 @@ function posts(x0: number, z0: number, x1: number, z1: number, y: number, h: num
 }
 
 // --- solids ------------------------------------------------------------------
-const ground: Solid[] = [
-  box(-33, -1, -31, 66, 1, 62, 'grass', GRASS),
-  // perimeter hedges (4 m tall, the clip walls of perimeter() stand in the same place)
+/** Marks decorative tops (hedges, tree trunks) as off limits for bot navigation: nobody can get up there. */
+const noNav = (list: Solid[]): Solid[] => list.map((s) => ({ ...s, noNav: true }));
+
+const ground: Solid[] = [box(-32, -1, -30, 64, 1, 60, 'grass', GRASS)];
+
+/** Perimeter hedges (4 m tall, the clip walls of perimeter() stand in the same place). */
+const hedges: Solid[] = [
   box(-32, 0, -30, 64, 4, 2, 'grass', HEDGE),
   box(-32, 0, 28, 64, 4, 2, 'grass', HEDGE),
   box(-32, 0, -28, 2, 4, 56, 'grass', HEDGE_DARK),
@@ -111,9 +115,11 @@ const sandbox: Solid[] = [
   // giant bucket + shovel ramp
   cyl(5.2, 0, -3.2, 1.7, 2.4, 'plastic', RED),
   ramp(4.3, 0.2, -2.0, 1.8, 2.2, 6.4, 'z-', 'plastic', YELLOW),
+  // a toy block next to the bucket: the hop-up for cats who do not trust shovels
+  box(7, 0.2, -4, 1, 1.1, 1, 'toyblock', TEAL, { label: 'M' }),
   // sand castle: low cover on the west side
   box(-6.4, 0.2, -1.2, 1.6, 1.0, 1.6, 'sand', SAND_DARK),
-  cyl(-5.6, 1.2, -0.4, 0.5, 0.5, 'sand', SAND_DARK),
+  cyl(-5.6, 1.2, -0.4, 0.5, 0.5, 'sand', SAND_DARK, { noNav: true }),
 ];
 
 /** NW: the blue slide tower. */
@@ -137,8 +143,8 @@ const slideTower: Solid[] = [
   box(-18.5, 4.0, -14.3, 1.5, 1.0, 0.3, 'plastic', RED),
   // roof
   ...posts(-22.7, -19.7, -17.3, -14.6, 4.0, 3.4, 0.15, STEEL, 'metal'),
-  box(-23.5, 7.4, -20.5, 7, 0.4, 7, 'plastic', RED),
-  box(-22, 7.8, -19, 4, 0.5, 4, 'plastic', ORANGE),
+  box(-23.5, 7.4, -20.5, 7, 0.4, 7, 'plastic', RED, { noNav: true }),
+  box(-22, 7.8, -19, 4, 0.5, 4, 'plastic', ORANGE, { noNav: true }),
 ];
 
 /** NE: the wooden fort, the rope bridge and the second tower. */
@@ -159,8 +165,8 @@ const fort: Solid[] = [
   box(18, 3.2, -14.3, 0.8, 1.0, 0.3, 'wood', WOOD_DARK),
   // fort A roof
   ...posts(14.3, -21.7, 21.7, -14.3, 4.2, 2.2, 0.16, TRUNK),
-  box(13.5, 6.4, -22.5, 9, 0.4, 9, 'wood', RED),
-  box(15.5, 6.8, -20.5, 5, 0.5, 5, 'wood', ORANGE),
+  box(13.5, 6.4, -22.5, 9, 0.4, 9, 'wood', RED, { noNav: true }),
+  box(15.5, 6.8, -20.5, 5, 0.5, 5, 'wood', ORANGE, { noNav: true }),
   // rope bridge
   box(18.8, 2.95, -14, 3.4, 0.25, 10, 'wood', WOOD_DARK),
   cyl(19, 3.2, -11.5, 0.18, 1.0, 'wood', TRUNK),
@@ -191,6 +197,8 @@ const pool: Solid[] = [
   box(14.8, 0, 15.8, 10.4, 0.3, 8.4, 'water', WATER, { noCollide: true }),
   // the duck island
   cyl(20, 0, 20, 1.6, 0.45, 'plastic', YELLOW),
+  // a plank from the north rim to the duck island: the only dry way in
+  box(19, 0.33, 15, 2, 0.15, 4, 'wood', WOOD_LIGHT),
 ];
 
 /** S: the giant swing set. The top beam is a perch. */
@@ -214,6 +222,8 @@ const carousel: Solid[] = [
 const seesaw: Solid[] = [
   ramp(-27.5, 0, -2.4, 2, 2.4, 8, 'z+', 'wood', RED),
   cyl(-26.5, 0, 7.6, 2.2, 2.4, 'wood', TRUNK),
+  // a chopping block: the step up to the stump
+  box(-24, 0, 7, 1, 1.2, 1, 'wood', WOOD_DARK),
 ];
 
 const benches: Solid[] = [
@@ -228,21 +238,21 @@ const trees: Solid[] = [cyl(8.5, 0, -17, 0.8, 5, 'wood', TRUNK), cyl(-12, 0, 9.5
 /** Giant forgotten toys: cover out in the open. */
 const toys: Solid[] = [
   // toy blocks north-east of the sandbox
-  box(9.5, 0, -11.5, 1.6, 1.6, 1.6, 'toyblock', RED, { label: '6' }),
-  box(11.1, 0, -11.5, 1.6, 1.6, 1.6, 'toyblock', BLUE, { label: '7' }),
+  box(9.5, 0, -11.5, 1.6, 1.6, 1.6, 'toyblock', RED, { label: '6', noNav: true }),
+  box(11.1, 0, -11.5, 1.6, 1.6, 1.6, 'toyblock', BLUE, { label: '7', noNav: true }),
   // ball-pit crate south-west of the sandbox
   box(-13.5, 0, 3.5, 2.2, 1.1, 2.2, 'plastic', PURPLE),
   // toy blocks in the south lane
-  box(-4.2, 0, 14, 1.5, 1.5, 1.5, 'toyblock', YELLOW, { label: 'K' }),
-  box(-2.7, 0, 14, 1.5, 1.5, 1.5, 'toyblock', TEAL, { label: 'I' }),
-  box(-4.2, 1.5, 14, 1.5, 1.5, 1.5, 'toyblock', PINK, { label: 'C' }),
+  box(-4.2, 0, 14, 1.5, 1.5, 1.5, 'toyblock', YELLOW, { label: 'K', noNav: true }),
+  box(-2.7, 0, 14, 1.5, 1.5, 1.5, 'toyblock', TEAL, { label: 'I', noNav: true }),
+  box(-4.2, 1.5, 14, 1.5, 1.5, 1.5, 'toyblock', PINK, { label: 'C', noNav: true }),
   // watering can (a fat tin) by the pool
-  cyl(11, 0, 19.5, 1.2, 2.0, 'metal', TEAL),
+  cyl(11, 0, 19.5, 1.2, 2.0, 'metal', TEAL, { noNav: true }),
   // M-I-A-U blocks between the fort ramp and the pool
-  box(14.2, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', PINK, { label: 'M' }),
-  box(15.7, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', YELLOW, { label: 'I' }),
-  box(17.2, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', TEAL, { label: 'A' }),
-  box(18.7, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', RED, { label: 'U' }),
+  box(14.2, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', PINK, { label: 'M', noNav: true }),
+  box(15.7, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', YELLOW, { label: 'I', noNav: true }),
+  box(17.2, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', TEAL, { label: 'A', noNav: true }),
+  box(18.7, 0, 11.6, 1.5, 1.5, 1.5, 'toyblock', RED, { label: 'U', noNav: true }),
   // toy dump truck parked in the west field (bed is jumpable cover, cab is full cover)
   box(-22.5, 0, 4.6, 3.4, 1.2, 2.2, 'plastic', YELLOW),
   box(-19.1, 0, 4.6, 1.6, 2.2, 2.2, 'plastic', ORANGE),
@@ -252,7 +262,7 @@ const toys: Solid[] = [
   cyl(12.6, 0, 9.4, 1.1, 0.12, 'plastic', TEAL),
 ];
 
-const solids: Solid[] = [...ground, ...hedgeStubs, ...sandbox, ...slideTower, ...fort, ...pool, ...swings, ...carousel, ...seesaw, ...benches, ...trees, ...toys, ...perimeter([-30, 0, -28], [30, 24, 28])];
+const solids: Solid[] = [...ground, ...noNav(hedges), ...noNav(hedgeStubs), ...sandbox, ...slideTower, ...fort, ...pool, ...swings, ...carousel, ...seesaw, ...benches, ...noNav(trees), ...toys, ...perimeter([-30, 0, -28], [30, 24, 28])];
 
 // --- decor ---------------------------------------------------------------------
 const posterN = (id: string, x: number): Decor => decor('poster', x, 2.1, -27.97, { param: id });

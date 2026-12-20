@@ -1,0 +1,80 @@
+# Kici-Shooter 67 - release builds.
+# Push a tag like v1.0.1 (or run the workflow by hand) to get the desktop apps for macOS, Windows and
+# Linux plus the web / dedicated-server bundle as workflow artifacts. Nothing is published automatically.
+name: build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            flag: --mac
+          - name: win
+            os: windows-latest
+            flag: --win
+          - name: linux
+            os: ubuntu-latest
+            flag: --linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Package with electron-builder
+        run: npx electron-builder ${{ matrix.flag }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kici-shooter-67-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.tar.gz
+
+  web:
+    name: web + server bundle
+    runs-on: ubuntu-latest
+    env:
+      # Only the client and the server are built here: skip the Electron binary download.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Self-contained: unpack anywhere and run "node dist-server/server.cjs" (Node 18+), no npm install needed.
+      - name: Pack dist/ + dist-server/
+        run: tar -czf kici-shooter-67-web-server.tar.gz dist dist-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kici-shooter-67-web-server
+          if-no-files-found: error
+          path: kici-shooter-67-web-server.tar.gz

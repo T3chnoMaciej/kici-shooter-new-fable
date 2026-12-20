@@ -53,10 +53,10 @@ function wallX(x0: number, x1: number, z: number, t: number, h: number, color: n
   const out: Solid[] = [];
   let a = x0;
   for (const [d0, d1] of [...doors].sort((p, q) => p[0] - q[0])) {
-    if (d0 > a) out.push(box(a, 0, z, d0 - a, h, t, 'cardboard', color));
+    if (d0 > a) out.push(box(a, 0, z, d0 - a, h, t, 'cardboard', color, { noNav: true }));
     a = d1;
   }
-  if (x1 > a) out.push(box(a, 0, z, x1 - a, h, t, 'cardboard', color));
+  if (x1 > a) out.push(box(a, 0, z, x1 - a, h, t, 'cardboard', color, { noNav: true }));
   if (label && out.length) out[out.length - 1].label = label;
   return out;
 }
@@ -65,32 +65,34 @@ function wallZ(z0: number, z1: number, x: number, t: number, h: number, color: n
   const out: Solid[] = [];
   let a = z0;
   for (const [d0, d1] of [...doors].sort((p, q) => p[0] - q[0])) {
-    if (d0 > a) out.push(box(x, 0, a, t, h, d0 - a, 'cardboard', color));
+    if (d0 > a) out.push(box(x, 0, a, t, h, d0 - a, 'cardboard', color, { noNav: true }));
     a = d1;
   }
-  if (z1 > a) out.push(box(x, 0, a, t, h, z1 - a, 'cardboard', color));
+  if (z1 > a) out.push(box(x, 0, a, t, h, z1 - a, 'cardboard', color, { noNav: true }));
   if (label && out.length) out[out.length - 1].label = label;
   return out;
 }
-const crate = (x: number, y: number, z: number, s: number, h: number, color: number, label?: string): Solid => box(x, y, z, s, h, s, 'cardboard', color, label ? { label } : {});
+/** Square crate. Crates too tall to hop onto (> 1.25 m) are off limits for bot navigation unless they are part of a staircase. */
+const crate = (x: number, y: number, z: number, s: number, h: number, color: number, label?: string, noNav = h > 1.25): Solid =>
+  box(x, y, z, s, h, s, 'cardboard', color, { ...(label ? { label } : {}), ...(noNav ? { noNav: true } : {}) });
 
 // --- shell: attic floor + the skyline of big moving boxes around the arena ------------------
 const shell: Solid[] = [
   box(-34, -1, -29, 68, 1, 58, 'wood', FLOOR),
   // north
-  box(-34, 0, -29, 22, 6.5, 2, 'cardboard', K_DARK, { label: 'PRZEPROWADZKI MIAU I SYN' }),
-  box(-12, 0, -29, 22, 7.6, 2, 'cardboard', K, { label: 'STRYCH' }),
-  box(10, 0, -29, 24, 6.0, 2, 'cardboard', K_DEEP, { label: 'NIE OTWIERAĆ DO 2067' }),
+  box(-34, 0, -29, 22, 6.5, 2, 'cardboard', K_DARK, { noNav: true, label: 'PRZEPROWADZKI MIAU I SYN' }),
+  box(-12, 0, -29, 22, 7.6, 2, 'cardboard', K, { noNav: true, label: 'STRYCH' }),
+  box(10, 0, -29, 24, 6.0, 2, 'cardboard', K_DEEP, { noNav: true, label: 'NIE OTWIERAĆ DO 2067' }),
   // south
-  box(-34, 0, 27, 28, 7.2, 2, 'cardboard', K, { label: 'RZECZY Z PIWNICY' }),
-  box(-6, 0, 27, 22, 6.2, 2, 'cardboard', K_DARK, { label: 'OZDOBY ŚWIĄTECZNE' }),
-  box(16, 0, 27, 18, 7.8, 2, 'cardboard', K_DEEP, { label: 'UBRANKA 0-3 M' }),
+  box(-34, 0, 27, 28, 7.2, 2, 'cardboard', K, { noNav: true, label: 'RZECZY Z PIWNICY' }),
+  box(-6, 0, 27, 22, 6.2, 2, 'cardboard', K_DARK, { noNav: true, label: 'OZDOBY ŚWIĄTECZNE' }),
+  box(16, 0, 27, 18, 7.8, 2, 'cardboard', K_DEEP, { noNav: true, label: 'UBRANKA 0-3 M' }),
   // west
-  box(-34, 0, -27, 2, 7.0, 27, 'cardboard', K_LIGHT, { label: 'BAZA NIEBIESKA' }),
-  box(-34, 0, 0, 2, 6.2, 27, 'cardboard', K, { label: 'KRUCHE' }),
+  box(-34, 0, -27, 2, 7.0, 27, 'cardboard', K_LIGHT, { noNav: true, label: 'BAZA NIEBIESKA' }),
+  box(-34, 0, 0, 2, 6.2, 27, 'cardboard', K, { noNav: true, label: 'KRUCHE' }),
   // east
-  box(32, 0, -27, 2, 6.4, 27, 'cardboard', K, { label: 'KRUCHE' }),
-  box(32, 0, 0, 2, 7.4, 27, 'cardboard', K_LIGHT, { label: 'BAZA CZERWONA' }),
+  box(32, 0, -27, 2, 6.4, 27, 'cardboard', K, { noNav: true, label: 'KRUCHE' }),
+  box(32, 0, 0, 2, 7.4, 27, 'cardboard', K_LIGHT, { noNav: true, label: 'BAZA CZERWONA' }),
   ...perimeter([-32, 0, -27], [32, 20, 27]),
 ];
 
@@ -117,15 +119,15 @@ const westBox: Solid[] = [
   ...wallX(-19.4, -11.6, -11, 0.6, 3.2, K_DARK),
   ...wallX(-19.4, -11.6, 2.4, 0.6, 3.2, K_DARK, [[-17, -14.4]]),
   // partition: makes the way through twisty
-  box(-15.6, 0, -10.4, 0.6, 3.2, 6, 'cardboard', K_PALE),
+  box(-15.6, 0, -10.4, 0.6, 3.2, 6, 'cardboard', K_PALE, { noNav: true }),
   crate(-13.6, 0, 0.4, 1.4, 1.1, K_DEEP),
   crate(-19.3, 0, -3.4, 1.3, 1.1, K_DEEP),
 ];
 
 // --- north row: solid stacks in the corners, the hollow north box in the middle -----------------
 const northWest: Solid[] = [
-  box(-20, 0, -21, 4, 5.2, 6, 'cardboard', K_DARK, { label: 'KRUCHE' }),
-  box(-16, 0, -21, 3.5, 4.2, 6, 'cardboard', K, { label: '67 SZT.' }),
+  box(-20, 0, -21, 4, 5.2, 6, 'cardboard', K_DARK, { noNav: true, label: 'KRUCHE' }),
+  box(-16, 0, -21, 3.5, 4.2, 6, 'cardboard', K, { noNav: true, label: '67 SZT.' }),
 ];
 const northBox: Solid[] = [
   box(-8.5, 2.7, -21, 17, 0.3, 6, 'cardboard', K_PALE, { label: 'NIE RZUCAĆ KOTEM' }),
@@ -141,8 +143,8 @@ const northBox: Solid[] = [
 
 // --- south row: solid stacks in the corners, the hollow south box in the middle -----------------
 const southWest: Solid[] = [
-  box(-20, 0, 7, 4, 4.6, 6, 'cardboard', K, { label: 'TA STRONA DO GÓRY' }),
-  box(-16, 0, 7, 4, 3.6, 6, 'cardboard', K_DARK, { label: 'ZABAWKI' }),
+  box(-20, 0, 7, 4, 4.6, 6, 'cardboard', K, { noNav: true, label: 'TA STRONA DO GÓRY' }),
+  box(-16, 0, 7, 4, 3.6, 6, 'cardboard', K_DARK, { noNav: true, label: 'ZABAWKI' }),
 ];
 const southBox: Solid[] = [
   box(-8, 2.7, 7, 16, 0.3, 6, 'cardboard', K_PALE, { label: 'KLOCKI 6767 EL.' }),
@@ -184,7 +186,7 @@ const catwalkWest: Solid[] = [
   crate(-18.6, 3, 24.6, 1.4, 1.1, K_DARK),
   // crate steps from the alley (jump, jump, jump)
   crate(-16, 0, 19, 1.5, 1.0, K_DARK),
-  crate(-14.5, 0, 19, 1.5, 2.0, K_DEEP, 'IF I FITS'),
+  crate(-14.5, 0, 19, 1.5, 2.0, K_DEEP, 'IF I FITS', false),
 ];
 
 // --- lanes dressing (west half, mirrored) --------------------------------------------------------
@@ -192,38 +194,40 @@ const streetWest: Solid[] = [
   // sniper nest at the end of the street (2 m stack + a flattened-cardboard ramp)
   box(-27.6, 0, -27, 3.4, 2.0, 2.6, 'cardboard', K_LIGHT, { label: 'OSTROŻNIE KOT' }),
   ramp(-24.2, 0, -27, 4.2, 2.0, 2.6, 'x-', 'cardboard', K_PALE),
+  // a small box next to the nest: the hop-up
+  box(-27, 0, -24.4, 1, 1.0, 1.4, 'cardboard', K_DARK),
   // cover along the street
-  box(-12, 0, -27, 1.7, 1.7, 2.0, 'cardboard', K_DEEP, { label: 'KRUCHE' }),
+  box(-12, 0, -27, 1.7, 1.7, 2.0, 'cardboard', K_DEEP, { noNav: true, label: 'KRUCHE' }),
   crate(-8.6, 0, -24.9, 1.5, 1.1, K_DARK),
-  cyl(-18.5, 0, -22.2, 0.9, 1.5, 'metal', TIN),
+  cyl(-18.5, 0, -22.2, 0.9, 1.5, 'metal', TIN, { noNav: true }),
 ];
 const alleyWest: Solid[] = [
-  cyl(-10, 0, 16.4, 1.2, 2.2, 'metal', BLUE),
+  cyl(-10, 0, 16.4, 1.2, 2.2, 'metal', BLUE, { noNav: true }),
   crate(-5.4, 0, 18.4, 1.5, 1.1, K_DARK, 'DÓŁ'),
   crate(-20.6, 0, 14.2, 1.6, 1.6, K_DEEP),
 ];
 const baseWest: Solid[] = [
   // big boxes that split the base into three spawn bays
-  box(-32, 0, -10.6, 4.6, 3.4, 3.2, 'cardboard', K_DARK, { label: 'NIE RZUCAĆ KOTEM' }),
-  box(-32, 0, 3.8, 4.6, 2.6, 3.2, 'cardboard', K_LIGHT, { label: 'PAMIĄTKI' }),
+  box(-32, 0, -10.6, 4.6, 3.4, 3.2, 'cardboard', K_DARK, { noNav: true, label: 'NIE RZUCAĆ KOTEM' }),
+  box(-32, 0, 3.8, 4.6, 2.6, 3.2, 'cardboard', K_LIGHT, { noNav: true, label: 'PAMIĄTKI' }),
   crate(-24.6, 0, -1.6, 1.5, 1.1, K_DEEP),
-  cyl(-24.4, 0, 10.2, 1.1, 2.0, 'metal', BLUE),
+  cyl(-24.4, 0, 10.2, 1.1, 2.0, 'metal', BLUE, { noNav: true }),
   crate(-24.2, 0, -16.4, 1.5, 1.6, K_DARK, 'KRUCHE'),
 ];
 
 /** One-off props that break the symmetry (so you always know which side you are on). */
 const oneOffs: Solid[] = [
   // bubble wrap roll in the east alley, tape roll in the west base
-  cyl(6.4, 0, 14.6, 0.9, 1.5, 'plastic', BUBBLE),
+  cyl(6.4, 0, 14.6, 0.9, 1.5, 'plastic', BUBBLE, { noNav: true }),
   cyl(-27.5, 0, 17.6, 1.3, 0.9, 'plastic', YELLOW),
   // a forgotten book in the middle of the street: low cover next to the TRYB 67 catnip
   box(-1.6, 0, -27, 3.2, 0.5, 2.2, 'book', PURPLE, { label: 'Kotek mówi NIE' }),
   box(-1.3, 0.5, -26.9, 2.6, 0.45, 1.9, 'book', GREEN, { label: 'Kotek nie chce spać. Tom 67' }),
   // toy blocks in the bases
-  box(-22.9, 0, 4.2, 1.4, 1.4, 1.4, 'toyblock', BLUE, { label: 'K' }),
-  box(-22.9, 0, 5.6, 1.4, 1.4, 1.4, 'toyblock', TEAL, { label: 'I' }),
-  box(21.5, 0, 4.2, 1.4, 1.4, 1.4, 'toyblock', RED, { label: 'C' }),
-  box(21.5, 0, 5.6, 1.4, 1.4, 1.4, 'toyblock', PINK, { label: 'I' }),
+  box(-22.9, 0, 4.2, 1.4, 1.4, 1.4, 'toyblock', BLUE, { label: 'K', noNav: true }),
+  box(-22.9, 0, 5.6, 1.4, 1.4, 1.4, 'toyblock', TEAL, { label: 'I', noNav: true }),
+  box(21.5, 0, 4.2, 1.4, 1.4, 1.4, 'toyblock', RED, { label: 'C', noNav: true }),
+  box(21.5, 0, 5.6, 1.4, 1.4, 1.4, 'toyblock', PINK, { label: 'I', noNav: true }),
 ];
 
 const solids: Solid[] = [

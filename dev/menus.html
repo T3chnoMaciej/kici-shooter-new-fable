@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - menus harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(#8fd0ea, #ffe9c9 70%, #9fe0a2); }
+      #root { position: fixed; inset: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      /*
+       * Dev harness for src/client/ui/menus.ts with mock deps.
+       *   ?screen=main|play|online|lobby|cats|progress|leaderboard|settings|howto|loading   &lang=pl|en
+       *   &overlay=1 (settings / cats opened like in a match)   &tab=<n> (click the n-th tab)   &page=<n> (how-to page)
+       *   &desktop=1 (quit + host LAN buttons)   &first=1 (fresh profile: how-to opens by itself)   &toast=1
+       *   &lb=error|empty (online leaderboard states)   &net=down (connect fails)   &map=<id> (loading)   &done=1 (loading finishes)
+       */
+      import { createMenus } from '/src/client/ui/menus.ts';
+      import { defaultProfile, defaultSettings } from '/src/client/store.ts';
+      import { xpForLevel } from '/src/shared/progression.ts';
+      import { MAPS, MAP_IDS } from '/src/shared/maps/index.ts';
+      import { CLASSES } from '/src/shared/defs.ts';
+
+      const q = new URLSearchParams(location.search);
+      const screen = q.get('screen') || 'main';
+      const log = (...a) => console.log('[harness]', ...a);
+
+      // --- profile at level 12 with a believable history ---------------------------------
+      let profile = defaultProfile();
+      profile.name = 'Pierożek67';
+      profile.seenHowTo = !q.has('first');
+      for (let l = 1; l < 12; l++) profile.xp += xpForLevel(l);
+      profile.xp += 640;
+      profile.classId = 'psotka';
+      profile.cosmetics = { hat: 'party', skin: 'pastel', title: 'kuweta' };
+      profile.stats = { matches: 41, wins: 9, kills: 667, deaths: 512, headshots: 143, bestStreak: 11, true67: 3, poopKills: 27, fishKills: 58, meleeKills: 14, damage: 71234, score: 46690, playS: 5 * 3600 + 23 * 60 };
+      profile.classKills = { psotka: 241, babel: 96, zmyk: 120, wasik: 67, rybka: 58, cien: 44, babcia: 41 };
+      const bots = ['Sigma Mruczek', 'Skibidi Kuweta', 'Pan Kotlet', 'xX_Dachowiec_Xx', 'Babcia Halinka', 'Kluska Śląska', 'OIIA OIIA', 'Rosół z Makaronem', 'Bardzo Długie Imię Bota 67', 'Puszek Okruszek', 'Chrupek', 'Mały Bigos'];
+      profile.local = { [profile.name]: { name: profile.name, bot: false, kills: 667, deaths: 512, wins: 9, matches: 41, score: 46690 } };
+      bots.forEach((n, i) => {
+        const kills = 720 - i * 53 + ((i * 37) % 40);
+        profile.local[n] = { name: n, bot: true, kills, deaths: 400 + ((i * 71) % 260), wins: Math.max(0, 12 - i), matches: 30 + ((i * 13) % 14), score: kills * 67 + ((i * 131) % 600) };
+      });
+      const settings = defaultSettings();
+      settings.lang = q.get('lang') === 'en' ? 'en' : 'pl';
+
+      // --- placeholder cat preview (the real one is three.js, see src/client/preview.ts) ----
+      const hexc = (n) => '#' + n.toString(16).padStart(6, '0');
+      function mountCatPreview(canvas, getState) {
+        const g = canvas.getContext('2d');
+        let raf = 0;
+        const draw = (ms) => {
+          const st = getState();
+          const c = CLASSES[st.classId].colors;
+          const w = canvas.width, hgt = canvas.height, s = Math.min(w, hgt) / 300, tt = ms / 1000;
+          const dance = st.emote ? Math.sin(tt * 9) : 0;
+          g.clearRect(0, 0, w, hgt);
+          g.save();
+          g.translate(w / 2, hgt * 0.58 + Math.abs(dance) * -6 * s);
+          g.scale(s, s);
+          g.lineWidth = 6; g.strokeStyle = '#2a2233'; g.lineJoin = 'round';
+          const blob = (fill, fn) => { g.beginPath(); fn(); g.fillStyle = fill; g.fill(); g.stroke(); };
+          blob('rgba(42,34,51,0.14)', () => g.ellipse(0, 108, 62, 12, 0, 0, 7));
+          blob(hexc(c.outfit), () => g.roundRect(-38, 20, 76, 80, 26));
+          [-1, 1].forEach((d) => blob(hexc(c.fur), () => g.ellipse(d * 58, 30 - (st.emote ? d * dance * 22 + 22 : 0), 13, 26, d * 0.5, 0, 7)));
+          [-1, 1].forEach((d) => blob(hexc(c.fur), () => { g.moveTo(d * 62, -60); g.lineTo(d * 70, -128); g.lineTo(d * 14, -98); g.closePath(); }));
+          blob(hexc(c.fur), () => g.ellipse(0, -40, 78, 66, 0, 0, 7));
+          g.fillStyle = hexc(c.fur2); g.beginPath(); g.ellipse(0, -18, 32, 22, 0, 0, 7); g.fill();
+          g.fillStyle = c.fur < 0x555555 ? '#fffaf0' : '#2a2233';
+          [-1, 1].forEach((d) => { g.beginPath(); g.arc(d * 27, -48, 8, 0, 7); g.fill(); });
+          g.fillStyle = '#f48aa6'; g.beginPath(); g.moveTo(-8, -30); g.lineTo(8, -30); g.lineTo(0, -21); g.closePath(); g.fill();
+          g.restore();
+          g.fillStyle = '#5a5066'; g.font = `800 ${11 * s + 4}px sans-serif`; g.textAlign = 'center';
+          g.fillText(`${st.cosmetics.hat} / ${st.cosmetics.skin}${st.emote ? ' / ' + st.emote : ''}`, w / 2, hgt - 8 * s);
+          raf = requestAnimationFrame(draw);
+        };
+        raf = requestAnimationFrame(draw);
+        return () => cancelAnimationFrame(raf);
+      }
+
+      // --- mock network ------------------------------------------------------------------
+      const later = (ms, v, fail) => new Promise((res, rej) => setTimeout(() => (fail ? rej(new Error(fail)) : res(v)), ms));
+      const rooms = [
+        { id: 'r1', name: 'Kuweta dla zaawansowanych', mapId: MAP_IDS[0], players: 5, bots: 3, maxPlayers: 8, phase: 'live', private: false },
+        { id: 'r2', name: 'tylko sigmy 67', mapId: MAP_IDS[1], players: 12, bots: 0, maxPlayers: 12, phase: 'live', private: false },
+        { id: 'r3', name: 'Rodzice po 22:00 (dzieci śpią, chyba)', mapId: MAP_IDS[2], players: 2, bots: 6, maxPlayers: 8, phase: 'warmup', private: true },
+        { id: 'r4', name: 'OIIA OIIA', mapId: MAP_IDS[3], players: 1, bots: 1, maxPlayers: 2, phase: 'vote', private: false },
+        { id: 'r5', name: 'Pierożek: karton', mapId: MAP_IDS[4 % MAP_IDS.length], players: 3, bots: 0, maxPlayers: 10, phase: 'end', private: false },
+      ];
+      const fakeClient = { view: { map: MAPS[MAP_IDS[0]] }, close() {} };
+      const lobby = {
+        motd: 'Serwer KUWETA-1 wita. Nie drap mebli.',
+        listRooms: () => later(150, rooms),
+        quickPlay: () => later(500, fakeClient),
+        createRoom: (o) => (log('createRoom', JSON.stringify(o)), later(500, fakeClient)),
+        joinRoom: (id) => (id === 'r3' ? later(400, null, 'Room is private') : later(400, fakeClient)),
+        close: () => log('lobby closed'),
+      };
+      const lb = Array.from({ length: 20 }, (_, i) => ({
+        profileId: i === 6 ? profile.profileId : 'p' + i,
+        name: i === 6 ? profile.name : ['Mruczysław', 'SigmaKot2016', 'Kicia_PL', 'tata_Zosi', 'Wąsik Enjoyer', 'ogórkowy_baron', 'x', 'Babcia z Radomia', 'NoScopeMiau', 'Filemon?'][i % 10] + (i > 9 ? i : ''),
+        level: Math.max(1, 67 - i * 3), kills: 9000 - i * 410, deaths: 4000 + i * 90, wins: 300 - i * 14, matches: 700 - i * 21, score: 670000 - i * 31000, best67: 20 - i, bestStreak: 30 - i, updated: Date.now(),
+      }));
+
+      const audio = { unlock() {}, setVolumes() {}, setListener() {}, play() {}, weaponFire() {}, voice() {}, music() {}, setIntensity() {}, loop: () => () => {}, update() {} };
+      const menus = createMenus(document.getElementById('root'), {
+        audio,
+        getProfile: () => profile,
+        getSettings: () => settings,
+        saveProfile: (p) => { profile = p; },
+        saveSettings: () => {},
+        onSettingsChanged: (s) => { document.documentElement.lang = s.lang; },
+        startOffline: (setup) => { log('startOffline', JSON.stringify(setup)); void menus.showLoading(MAPS[setup.mapId] ?? MAPS[MAP_IDS[0]], later(1200), 2400).then(() => menus.showMain()); },
+        connect: (url) => (log('connect', url), q.get('net') === 'down' ? later(700, null, 'ECONNREFUSED') : later(300, lobby)),
+        startOnline: () => { log('startOnline'); void menus.showLoading(MAPS[MAP_IDS[1]], later(1200), 2400).then(() => menus.showMain()); },
+        fetchLeaderboard: (url) => (log('leaderboard', url), q.get('lb') === 'error' ? later(600, null, 'HTTP 500') : later(400, q.get('lb') === 'empty' ? [] : lb)),
+        mountCatPreview,
+        isDesktop: q.has('desktop'),
+        hostLan: q.has('desktop') ? () => later(600, 'ws://192.168.0.67:6767/ws') : undefined,
+        quitApp: q.has('desktop') ? () => log('quit') : undefined,
+      });
+      window.menus = menus;
+
+      const overlay = q.has('overlay');
+      if (screen === 'main') menus.showMain();
+      else if (screen === 'loading') void menus.showLoading(MAPS[q.get('map')] ?? MAPS[MAP_IDS[0]], q.has('done') ? later(1500) : new Promise(() => {}), 1000).then(() => menus.hide());
+      else if (screen === 'lobby') { menus.go('online'); document.querySelector('[data-act="connect"]')?.click(); }
+      else if (screen === 'settings' && overlay) menus.openSettings(() => log('settings closed'));
+      else if (screen === 'cats' && overlay) menus.openCats((changed) => log('cats closed, changed =', changed));
+      else menus.go(screen);
+      if (q.has('page')) for (let i = 0; i < Number(q.get('page')); i++) document.querySelector('.ksm-howto-nav .ksm-btn:last-child')?.click();
+      if (q.has('tab')) document.querySelectorAll('.ksm-tab')[Number(q.get('tab'))]?.click();
+      if (q.has('toast')) menus.showError('Połączenie uciekło jak kot o 3:00 w nocy.');
+      document.fonts.ready.then(() => setTimeout(() => { window.__ready = true; }, 700));
+    </script>
+  </body>
+</html>
