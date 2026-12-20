@@ -55,18 +55,18 @@ interface ViewCfg {
 }
 
 const CFG: Record<WeaponId, ViewCfg> = {
-  miauk47: { kind: 'gun', pos: [0.17, -0.145, -0.4], rot: [0.01, 0.05, 0], scale: 1, grip: [0.006, -0.03, 0.012], left: [0, -0.004, -0.27], over: false, mag: [0, -0.11, -0.13], kb: 0.035, ku: 0.05, rate: 16, flash: 0.17 },
-  klebkomiot: { kind: 'gun', pos: [0.18, -0.235, -0.36], rot: [0.02, 0.07, 0], scale: 1, grip: [0.006, -0.035, 0.014], left: [0, 0.212, -0.125], over: true, mag: [-0.1, 0.16, -0.12], kb: 0.012, ku: 0.012, rate: 30, flash: 0.2 },
-  psikacze: { kind: 'dual', pos: [0.175, -0.085, -0.42], rot: [0, 0.1, 0], scale: 1.15, grip: [0.01, -0.095, 0.02], left: null, over: false, mag: [0, 0, 0], kb: 0.02, ku: 0.07, rate: 18, flash: 0.13 },
-  laser: { kind: 'gun', pos: [0.16, -0.165, -0.36], rot: [0.01, 0.05, 0], scale: 1, grip: [0.006, -0.032, 0.013], left: [0, -0.012, -0.3], over: false, mag: [0, 0.1, -0.4], kb: 0.08, ku: 0.12, rate: 7, flash: 0.14 },
-  rybomiot: { kind: 'gun', pos: [0.175, -0.19, -0.36], rot: [0.02, 0.07, 0], scale: 1, grip: [0.006, -0.035, 0.014], left: [0, -0.055, -0.28], over: false, mag: [-0.07, 0.07, -0.07], kb: 0.07, ku: 0.14, rate: 8, flash: 0.22 },
-  drapaki: { kind: 'flick', pos: [0.19, -0.2, -0.45], rot: [0.2, 0.3, -0.12], scale: 1.15, grip: [0.005, -0.035, 0.02], left: null, over: false, mag: [0, 0.1, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
-  kapciomiot: { kind: 'gun', pos: [0.16, -0.15, -0.38], rot: [0.02, 0.06, 0], scale: 1, grip: [0.004, -0.02, 0.05], left: [0, -0.035, -0.24], over: false, mag: [0, -0.02, -0.4], kb: 0.1, ku: 0.2, rate: 7, flash: 0.28 },
-  psik: { kind: 'gun', pos: [0.14, -0.12, -0.42], rot: [0.02, 0.1, 0], scale: 1.1, grip: [0.006, -0.04, 0.03], left: null, over: false, mag: [0, 0.2, -0.03], kb: 0.02, ku: 0.07, rate: 18, flash: 0.13 },
-  ogorek: { kind: 'melee', pos: [0.2, -0.2, -0.42], rot: [0.35, 0, -0.25], scale: 1.1, grip: [0, 0, 0], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
-  sledz: { kind: 'throw', pos: [0.19, -0.14, -0.42], rot: [0.7, 0.25, -0.2], scale: 1.15, grip: [0.012, -0.012, 0.05], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
-  kupa: { kind: 'place', pos: [0.13, -0.18, -0.4], rot: [0.12, 0.2, 0], scale: 1.05, grip: [0.005, -0.005, 0.035], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
-  tecza: { kind: 'gun', pos: [0.18, -0.2, -0.36], rot: [0.02, 0.07, 0], scale: 1, grip: [0.006, -0.05, 0.004], left: [0, -0.04, -0.26], over: false, mag: [0, 0.22, 0], kb: 0.05, ku: 0.06, rate: 10, flash: 0.26 },
+  miauk47: { kind: 'gun', pos: [0.2, -0.165, -0.44], rot: [0.01, 0.05, 0], scale: 1, grip: [0.016, -0.03, 0.014], left: [0, -0.004, -0.27], over: false, mag: [0, -0.11, -0.13], kb: 0.035, ku: 0.05, rate: 16, flash: 0.17 },
+  klebkomiot: { kind: 'gun', pos: [0.21, -0.24, -0.4], rot: [0.02, 0.07, 0], scale: 1, grip: [0.016, -0.035, 0.016], left: [0, 0.212, -0.125], over: true, mag: [-0.1, 0.16, -0.12], kb: 0.012, ku: 0.012, rate: 30, flash: 0.2 },
+  psikacze: { kind: 'dual', pos: [0.2, -0.13, -0.46], rot: [0, 0.1, 0], scale: 1, grip: [0.02, -0.1, 0.035], left: null, over: false, mag: [0, 0, 0], kb: 0.02, ku: 0.07, rate: 18, flash: 0.13 },
+  laser: { kind: 'gun', pos: [0.2, -0.185, -0.4], rot: [0.01, 0.05, 0], scale: 1, grip: [0.016, -0.032, 0.015], left: [0, -0.012, -0.3], over: false, mag: [0, 0.1, -0.4], kb: 0.08, ku: 0.12, rate: 7, flash: 0.14 },
+  rybomiot: { kind: 'gun', pos: [0.2, -0.2, -0.4], rot: [0.02, 0.07, 0], scale: 1, grip: [0.016, -0.035, 0.016], left: [0, -0.055, -0.28], over: false, mag: [-0.07, 0.07, -0.07], kb: 0.07, ku: 0.14, rate: 8, flash: 0.22 },
+  drapaki: { kind: 'flick', pos: [0.2, -0.22, -0.5], rot: [0.2, 0.3, -0.12], scale: 1, grip: [0.012, -0.04, 0.025], left: null, over: false, mag: [0, 0.1, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
+  kapciomiot: { kind: 'gun', pos: [0.19, -0.17, -0.42], rot: [0.02, 0.06, 0], scale: 1, grip: [0.014, -0.02, 0.055], left: [0, -0.035, -0.24], over: false, mag: [0, -0.02, -0.4], kb: 0.1, ku: 0.2, rate: 7, flash: 0.28 },
+  psik: { kind: 'gun', pos: [0.15, -0.13, -0.46], rot: [0.02, 0.1, 0], scale: 1, grip: [0.016, -0.04, 0.032], left: null, over: false, mag: [0, 0.2, -0.03], kb: 0.02, ku: 0.07, rate: 18, flash: 0.13 },
+  ogorek: { kind: 'melee', pos: [0.26, -0.24, -0.55], rot: [0.15, 0, -0.25], scale: 0.8, grip: [0.01, -0.01, 0.015], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
+  sledz: { kind: 'throw', pos: [0.22, -0.16, -0.5], rot: [0.7, 0.25, -0.2], scale: 0.9, grip: [0.016, -0.015, 0.06], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
+  kupa: { kind: 'place', pos: [0.15, -0.2, -0.46], rot: [0.12, 0.2, 0], scale: 0.9, grip: [0.012, -0.008, 0.04], left: null, over: false, mag: [0, 0, 0], kb: 0, ku: 0, rate: 14, flash: 0 },
+  tecza: { kind: 'gun', pos: [0.21, -0.21, -0.4], rot: [0.02, 0.07, 0], scale: 1, grip: [0.016, -0.05, 0.006], left: [0, -0.04, -0.26], over: false, mag: [0, 0.22, 0], kb: 0.05, ku: 0.06, rate: 10, flash: 0.26 },
 };
 
 const ACT_S: Record<Kind, number> = { gun: 0, dual: 0, melee: 0.36, throw: 0.42, place: 0.5, flick: 0.2 };
@@ -90,8 +90,10 @@ function damp(rate: number, dt: number): number {
 function pawQuat(yaw: number, pitch: number, roll: number): THREE.Quaternion {
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
 }
-const Q_GRIP_R = pawQuat(0.32, 0.38, -Math.PI / 2 + 0.2);
-const Q_GRIP_L = pawQuat(-0.32, 0.38, Math.PI / 2 - 0.2);
+// gripping paws show their furry back to the camera (palm down, wrapped over the grip)
+const Q_GRIP_R = pawQuat(0.32, 0.38, -0.3);
+const Q_GRIP_L = pawQuat(-0.32, 0.38, 0.3);
+const PAW_SCALE = 0.92;
 const Q_UNDER_L = pawQuat(-0.75, 0.3, Math.PI - 0.45);
 const Q_OVER_L = pawQuat(-0.8, 0.15, 0.35);
 const LOW_X = 0.2;
@@ -296,6 +298,8 @@ class ViewModel implements IViewModel {
     this.gun.add(this.flash);
     this.pawR.position.set(LOW_X, LOW_Y, LOW_Z);
     this.pawL.position.set(-LOW_X, LOW_Y, LOW_Z);
+    this.pawR.scale.setScalar(PAW_SCALE);
+    this.pawL.scale.setScalar(PAW_SCALE);
   }
 
   setAspect(aspect: number): void {
@@ -655,11 +659,11 @@ class ViewModel implements IViewModel {
       const s = Math.sin(ph);
       const sh = Math.sin(ph * 0.5) * 0.012;
       _v.set(0.17 + sh, -0.085 + 0.055 * s, -0.5);
-      _q.setFromEuler(_e.set(0.52 - 0.14 * s, 0.18, Math.PI + 0.12, 'YXZ'));
+      _q.setFromEuler(_e.set(0.52 - 0.09 * s, 0.05, Math.PI + 0.12, 'YXZ'));
       _pR.lerp(_v, db);
       _qR.slerp(_q, db);
       _v.set(-0.17 + sh, -0.085 - 0.055 * s, -0.5);
-      _q.setFromEuler(_e.set(0.52 + 0.14 * s, -0.18, Math.PI - 0.12, 'YXZ'));
+      _q.setFromEuler(_e.set(0.52 + 0.09 * s, -0.05, Math.PI - 0.12, 'YXZ'));
       _pL.lerp(_v, db);
       _qL.slerp(_q, db);
     }

@@ -172,9 +172,10 @@ class Nav implements NavGraph {
           if (y <= lowY || y + 0.5 >= topY) continue;
           if (this.inHazard(map, x, y, z)) continue;
           p.x = x;
-          p.y = y + 0.02;
+          // lift the probe so it clears slopes (a flat-bottomed cylinder would clip the uphill side of a ramp)
+          p.y = y + 0.35;
           p.z = z;
-          if (world.overlapsCylinder(p, NODE_RADIUS, PLAYER_HEIGHT)) continue;
+          if (world.overlapsCylinder(p, NODE_RADIUS, PLAYER_HEIGHT - 0.33)) continue;
           xs.push(x);
           ys.push(y);
           zs.push(z);
