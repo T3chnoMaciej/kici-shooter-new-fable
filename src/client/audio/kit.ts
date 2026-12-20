@@ -352,7 +352,8 @@ export function bell(k: Kit, out: AudioNode, t: number, f: number, dur: number, 
   const g = gn(k, out, 0);
   perc(g.gain, t, vol, attack, dur);
   const car = osc(k, g, 'sine', t, dur, f);
-  const mg = gn(k, car.frequency, 0);
+  const mg = gn(k, null, 0);
+  mg.connect(car.frequency);
   const dev = f * ratio * index * k.pitch;
   mg.gain.setValueAtTime(dev, t);
   mg.gain.exponentialRampToValueAtTime(Math.max(0.01, dev * 0.02), t + dur * 0.6);

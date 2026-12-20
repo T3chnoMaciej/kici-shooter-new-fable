@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - fx harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fffaf0; color: #2a2233; font-family: 'Baloo 2', 'Trebuchet MS', sans-serif; overflow: hidden; }
+      #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #info { position: fixed; left: 8px; top: 6px; font-size: 13px; font-weight: 800; background: #fffaf0; border: 2px solid #2a2233; border-radius: 10px; padding: 2px 10px; z-index: 5; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+    <div id="info"></div>
+    <script type="module">
+      /*
+       * Dev harness for src/client/render/effects.ts + entities.ts
+       *   ?fx=tracers|explosion_fish|explosion_poop|belly|rainbow|fur|confetti|numbers|comic|misc|pickups|entities|all
+       *   &t=<seconds simulated (fixed 60 Hz steps) before the frame>   &q=low|medium|high   &anim=1 (live loop, replays every 3 s)
+       * The corner shows renderer.info draw calls: frame / peak over the simulated run / of which effects + entities.
+       */
+      import * as THREE from 'three';
+      import { createEffects } from '/src/client/render/effects.ts';
+      import { createEntityRenderer } from '/src/client/render/entities.ts';
+      import { fxSeed } from '/src/client/render/fx-atlas.ts';
+      import { toonMaterial, addBoxOutline } from '/src/client/render/toon.ts';
+
+      const P = new URLSearchParams(location.search);
+      const mode = P.get('fx') ?? 'all';
+      const T = Number(P.get('t') ?? 0.25);
+      const quality = P.get('q') ?? 'high';
+      const anim = P.get('anim') === '1';
+      const DT = 1 / 60;
+
+      const canvas = document.getElementById('gl');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(innerWidth, innerHeight, false);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xfffaf0);
+      scene.fog = new THREE.Fog(0xfffaf0, 30, 90);
+      const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xe8dcc8, 1.5));
+      const sun = new THREE.DirectionalLight(0xfff4dd, 1.6);
+      sun.position.set(4, 9, 6);
+      scene.add(sun);
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), toonMaterial(0xf3e9d6));
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+      function block(x, y, z, sx, sy, sz, color) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), toonMaterial(color));
+        m.position.set(x, y, z);
+        addBoxOutline(m, 0.04);
+        scene.add(m);
+        return m;
+      }
+      /** A cat-sized stand-in (1.5 m) for scale. */
+      function dummy(x, z, color = 0xf2b35e) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.45, 6, 12), toonMaterial(color));
+        body.position.y = 0.55;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), toonMaterial(color));
+        head.position.y = 1.2;
+        g.add(body, head);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+
+      const V = (x, y, z) => ({ x, y, z });
+      const events = [];
+      const at = (time, fn) => events.push({ time, fn, done: false });
+      let ents = [];
+      let pickupDefs = [];
+      let pickupState = () => [];
+      let cam = [0, 4, 12];
+      let look = [0, 1, 0];
+      let fx;
+
+      // ---------------------------------------------------------------- scenarios
+      const TRACERS = ['kibble', 'yarn', 'water', 'laser', 'star', 'slipper', 'rainbow'];
+      const GUNS = ['miauk47', 'klebkomiot', 'psikacze', 'laser', 'drapaki', 'kapciomiot', 'tecza'];
+      const IMPACTS = ['world', 'yarn', 'water', 'spark', 'world', 'world', 'spark'];
+      function tracers(t0, ox, oz, len) {
+        if (t0 === 0) block(ox + len / 2 + 0.5, 2.4, oz, 1, 4.8, 5, 0x8fbcf5);
+        for (let i = 0; i < TRACERS.length; i++) {
+          const y = 0.7 + i * 0.58;
+          const from = V(ox - len / 2, y, oz + (i - 3) * 0.35);
+          const to = V(ox + len / 2, y + 0.1, oz + (i - 3) * 0.5);
+          at(t0, () => {
+            fx.tracer(from, to, TRACERS[i]);
+            fx.muzzleFlash(from, V(1, 0, 0), GUNS[i]);
+          });
+          at(t0 + 0.07, () => fx.impact(to, V(-1, 0, 0), IMPACTS[i]));
+        }
+        const fl = ['world', 'water', 'yarn', 'poop', 'spark', 'fur'];
+        for (let i = 0; i < fl.length; i++) at(t0, () => fx.impact(V(ox - 4 + i * 1.6, 0, oz + 2.6), V(0, 1, 0), fl[i], i === 5 ? 0xf2b35e : undefined));
+      }
+      function boom(t0, kind, x, z, r, text, color) {
+        at(t0, () => {
+          fx.explosion(V(x, 0, z), kind, r);
+          fx.comicText(V(x, 1.4, z), text, color, 1.3);
+        });
+      }
+      function fur(t0, x, z) {
+        dummy(x - 1.6, z);
+        dummy(x + 1.6, z, 0x9a9aa6);
+        at(t0, () => {
+          fx.furPuff(V(x - 1.6, 0.9, z + 0.35), 0xf2b35e, false);
+          fx.damageNumber(V(x - 1.6, 1.0, z + 0.35), 27, false);
+          fx.furPuff(V(x + 1.6, 0.8, z), 0x9a9aa6, true);
+        });
+      }
+      function numbers(t0, x, z) {
+        dummy(x, z - 0.5);
+        const list = [[-1.6, 1.2, 12, false], [-0.6, 1.6, 27, false], [0.4, 1.3, 54, false], [1.5, 1.7, 100, true], [-1.1, 0.5, 8, false], [0.9, 0.6, 133, true]];
+        for (const [dx, y, dmg, head] of list) at(t0, () => fx.damageNumber(V(x + dx, y, z), dmg, head));
+      }
+      function comic(t0, x, z) {
+        dummy(x, z);
+        dummy(x - 3.6, z - 0.5, 0x9a9aa6);
+        dummy(x + 3.6, z - 0.5, 0xfff1c9);
+        at(t0, () => {
+          fx.comicText(V(x, 2.35, z), 'SIX SEVEN!', 0xffd23f, 1.25);
+          fx.comicText(V(x - 3.6, 2.2, z - 0.5), 'BUM!', 0xff8a3c, 1.3);
+          fx.comicText(V(x + 3.6, 2.2, z - 0.5), 'PAC!', 0xffffff, 1);
+          fx.comicText(V(x - 2, 0.7, z + 1.6), 'MIAU!', 0xff7eb6, 1);
+          fx.comicText(V(x + 2, 0.7, z + 1.6), 'BĘC!', 0x3fc1c0, 1.3);
+          fx.comicText(V(x, 3.6, z - 1), 'TRYB 67!', 0xff4fd8, 1.2);
+        });
+      }
+      function misc(t0, x, z) {
+        at(t0, () => {
+          fx.ring(V(x - 3, 0.1, z), 0xffffff);
+          fx.ring(V(x - 1, 0.6, z), 0x59d66b);
+          fx.dust(V(x + 1, 0, z), 1);
+          fx.dust(V(x + 2.5, 0, z), 0.5);
+        });
+        for (let i = 0; i < 40; i++) {
+          at(t0 + i * 0.05, () => {
+            const k = (i * 0.05) % 1;
+            fx.trail(V(x - 4 + k * 3, 0, z + 2), 'mode67');
+            fx.trail(V(x - 0.5 + k * 3, 0, z + 2), 'zoomies');
+            fx.trail(V(x + 3 + k * 1.5, 0, z + 2), 'chonk');
+          });
+        }
+      }
+      const KINDS = ['milk', 'tuna', 'cream', 'kibble', 'armor', 'catnip', 'catnip67', 'chonk', 'tecza'];
+      function pickups(x, z) {
+        for (let i = 0; i < 5; i++) pickupDefs.push({ kind: KINDS[i], pos: [x + (i - 2) * 1.35, 0.6, z], respawnS: 10 });
+        for (let i = 5; i < 9; i++) pickupDefs.push({ kind: KINDS[i], pos: [x + (i - 6.5) * 1.35, 0.6, z - 1.7], respawnS: 10 });
+        // taken (ghost ring) + popping in just before the frame
+        for (let i = 0; i < 3; i++) pickupDefs.push({ kind: KINDS[i * 3], pos: [x + (i - 2.5) * 1.35, 0.6, z - 3.4], respawnS: 10 });
+        for (let i = 0; i < 3; i++) pickupDefs.push({ kind: KINDS[i * 3 + 1], pos: [x + (i + 0.5) * 1.35, 0.6, z - 3.4], respawnS: 10 });
+        pickupState = (t) => pickupDefs.map((_, i) => (i < 9 ? 1 : i < 12 ? (t < 0.05 ? 1 : 0) : t > T - 0.2 ? 1 : 0));
+      }
+      function entities(x, z) {
+        const mk = (id, kind, px, py, pz, vx, vy, vz, st = 0) => ({ id, kind, base: [px, py, pz], pos: V(px, py, pz), vel: V(vx, vy, vz), owner: 1, age: 0, st });
+        ents = [
+          mk(1, 'sledz', x - 4.5, 1.6, z, 5, 2.5, 0),
+          mk(2, 'fishshot', x - 1.5, 1.5, z, 10, 0.5, 0),
+          mk(3, 'drapak', x + 1.2, 1.4, z + 0.6, 12, 0, 0),
+          mk(4, 'rainfish', x + 3.2, 3.0, z - 1.5, 0, -8, 0),
+          mk(5, 'mine', x - 4.2, 0, z + 2.4, 0, 0, 0, 0),
+          mk(6, 'mine', x - 2.7, 0, z + 2.4, 0, 0, 0, 1),
+          mk(7, 'bowl', x - 0.2, 0, z + 2.6, 0, 0, 0),
+          mk(8, 'stink', x + 5.2, 0, z + 0.5, 0, 0, 0),
+          mk(9, 'sledz', x - 5.6, 0.1, z + 2.6, 0, 0, 0),
+        ];
+      }
+      function moveEnts(t) {
+        for (const e of ents) {
+          const k = Math.max(-0.5, t - T);
+          e.pos.x = e.base[0] + e.vel.x * k;
+          e.pos.y = e.base[1] + e.vel.y * k;
+          e.pos.z = e.base[2] + e.vel.z * k;
+          e.age = Math.round(t * 60);
+        }
+      }
+
+      switch (mode) {
+        case 'tracers':
+          tracers(0, 0, 0, 12);
+          cam = [-1.5, 3.6, 11.5];
+          look = [0.5, 2.2, 0];
+          break;
+        case 'explosion_fish':
+          boom(0, 'fish', 0, 0, 3.5, 'BUM!', 0xffd23f);
+          cam = [0, 3.2, 10];
+          look = [0, 1.7, 0];
+          break;
+        case 'explosion_poop':
+          boom(0, 'poop', 0, 0, 3.2, 'PLASK!', 0x8a5a2b);
+          cam = [0, 3.2, 9];
+          look = [0, 1.3, 0];
+          break;
+        case 'belly':
+          boom(0, 'belly', 0, 0, 3.5, 'BĘC!', 0xffd23f);
+          cam = [0, 4, 10];
+          look = [0, 0.8, 0];
+          break;
+        case 'rainbow':
+          at(0, () => {
+            fx.tracer(V(-7, 1.4, 1), V(6, 1.8, -1.5), 'rainbow');
+            fx.muzzleFlash(V(-7, 1.4, 1), V(1, 0, 0), 'tecza');
+          });
+          at(0.05, () => fx.explosion(V(6, 0, -1.5), 'rainbow', 3));
+          cam = [-0.5, 3, 11];
+          look = [0, 1.5, 0];
+          break;
+        case 'fur':
+          fur(0, 0, 0);
+          cam = [0, 1.8, 6];
+          look = [0, 1.1, 0];
+          break;
+        case 'confetti':
+          dummy(0, 0);
+          at(0, () => fx.confetti(V(0, 1.6, 0), 120));
+          cam = [0, 2.4, 8];
+          look = [0, 2, 0];
+          break;
+        case 'numbers':
+          numbers(0, 0, 0);
+          cam = [0, 1.6, 5.5];
+          look = [0, 1.2, 0];
+          break;
+        case 'comic':
+          comic(0, 0, 0);
+          cam = [0, 2.2, 9];
+          look = [0, 1.7, 0];
+          break;
+        case 'misc':
+          misc(0, 0, 0);
+          cam = [0, 2.6, 8];
+          look = [0, 0.7, 0.5];
+          break;
+        case 'pickups':
+          pickups(0, 0.8);
+          cam = [0, 2.5, 5.6];
+          look = [0, 0.4, -0.9];
+          break;
+        case 'entities':
+          entities(0, 0);
+          cam = [0, 3.4, 9];
+          look = [0.3, 0.9, 0.3];
+          break;
+        default:
+          for (let k = 0; k < 8; k++) tracers(k * 0.25, -9, -9, 9);
+          boom(0, 'fish', -9, -1, 3.5, 'BUM!', 0xffd23f);
+          boom(0, 'poop', -2.5, -3, 3.2, 'PLASK!', 0x8a5a2b);
+          boom(0, 'belly', 4, -3, 3.5, 'BĘC!', 0xffd23f);
+          for (let k = 0; k < 4; k++) {
+            at(k * 0.5, () => fx.tracer(V(2, 1.5, -9), V(13, 2.2, -8), 'rainbow'));
+            at(k * 0.5 + 0.03, () => fx.explosion(V(13, 0, -8), 'rainbow', 3));
+          }
+          fur(0, 9.5, -2.5);
+          numbers(0, 9.5, 1);
+          comic(0, 1, 2.2);
+          misc(0, -8, 3.5);
+          at(0, () => fx.confetti(V(5, 1.5, 2.5), 120));
+          pickups(0, 8.2);
+          entities(-11, 7);
+          cam = [0, 9, 19.5];
+          look = [0, 0.6, 0.5];
+          break;
+      }
+      camera.position.set(...cam);
+      camera.lookAt(...look);
+
+      // ---------------------------------------------------------------- run
+      renderer.render(scene, camera);
+      const baseCalls = renderer.info.render.calls;
+      fxSeed(0x67);
+      fx = createEffects(scene, quality);
+      const map = { pickups: pickupDefs, solids: [{ shape: 'box', min: [-60, -1, -60], max: [60, 0, 60], style: 'plain', color: 0xffffff }] };
+      const er = createEntityRenderer(scene, map, quality);
+
+      let simT = 0;
+      let peak = 0;
+      function step() {
+        for (const e of events) {
+          if (!e.done && e.time <= simT + 1e-6) {
+            e.done = true;
+            e.fn();
+          }
+        }
+        moveEnts(simT);
+        fx.update(DT, camera);
+        er.sync(ents, pickupState(simT), DT, simT);
+        simT += DT;
+      }
+      function draw() {
+        renderer.render(scene, camera);
+        const c = renderer.info.render.calls;
+        peak = Math.max(peak, c);
+        document.getElementById('info').textContent = `fx=${mode} t=${simT.toFixed(2)} q=${quality}   draw calls ${c} (peak ${peak}), fx+entities ${c - baseCalls} (peak ${peak - baseCalls})   tris ${renderer.info.render.triangles}`;
+      }
+      const steps = Math.max(1, Math.round(T / DT));
+      for (let i = 0; i < steps; i++) {
+        step();
+        if (i % 5 === 4) draw();
+      }
+      draw();
+      window.__ready = true;
+      if (anim) {
+        let last = performance.now();
+        const loop = (now) => {
+          const n = Math.min(4, Math.max(1, Math.round((now - last) / 1000 / DT)));
+          last = now;
+          for (let i = 0; i < n; i++) {
+            if (simT > 3) {
+              simT = 0;
+              for (const e of events) e.done = false;
+            }
+            step();
+          }
+          draw();
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+      addEventListener('resize', () => {
+        renderer.setSize(innerWidth, innerHeight, false);
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+      });
+    </script>
+  </body>
+</html>

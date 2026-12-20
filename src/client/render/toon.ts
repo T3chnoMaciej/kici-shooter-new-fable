@@ -70,11 +70,14 @@ export function outlineMaterial(color: number = INK, thickness = 0.025): THREE.S
   const hit = outlineMats.get(key);
   if (hit) return hit;
   const m = new THREE.ShaderMaterial({
-    uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uThickness: { value: thickness },
-      uOpacity: { value: 1 },
-    },
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      {
+        uColor: { value: new THREE.Color(color) },
+        uThickness: { value: thickness },
+        uOpacity: { value: 1 },
+      },
+    ]),
     vertexShader: /* glsl */ `
       uniform float uThickness;
       #include <common>

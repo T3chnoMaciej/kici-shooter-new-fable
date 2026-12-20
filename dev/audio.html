@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kici-Shooter 67 - audio soundboard</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #fffaf0; color: #2a2233; font-family: 'Baloo 2', 'Trebuchet MS', sans-serif; }
+      body { padding: 14px 18px 40px; }
+      h1 { margin: 0 0 2px; font-size: 26px; }
+      h2 { margin: 16px 0 6px; font-size: 16px; text-transform: uppercase; letter-spacing: 1px; }
+      p { margin: 0 0 8px; font-size: 13px; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      button { font: inherit; font-size: 13px; font-weight: 800; color: #2a2233; background: #ffe9a8; border: 2px solid #2a2233; border-radius: 10px; padding: 3px 10px; cursor: pointer; box-shadow: 0 2px 0 #2a2233; }
+      button:active { transform: translateY(2px); box-shadow: none; }
+      button.on { background: #ff8fb1; }
+      .ui button { background: #cfe8ff; } .player button { background: #d8f5c8; } .combat button { background: #ffd0c2; }
+      .world button { background: #e9dcff; } .ability button { background: #c9f3ee; } .meme button { background: #ffb3d9; }
+      .weapon button { background: #ffd98a; } .voice button { background: #ffe0f0; } .music button { background: #c5f0c0; }
+      label { font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+      input[type='range'] { width: 130px; }
+      pre { background: #fff; border: 2px solid #2a2233; border-radius: 10px; padding: 8px 10px; font-size: 11px; line-height: 1.35; max-height: 420px; overflow: auto; white-space: pre-wrap; }
+      #state { font-weight: 800; }
+    </style>
+  </head>
+  <body>
+    <h1>Kici-Shooter 67 - soundboard</h1>
+    <p>Click anything to unlock audio. <span id="state">locked</span></p>
+    <div class="row">
+      <label>master <input id="v_master" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+      <label>sfx <input id="v_sfx" type="range" min="0" max="1" step="0.01" value="0.9" /></label>
+      <label>music <input id="v_music" type="range" min="0" max="1" step="0.01" value="0.55" /></label>
+      <label>voice <input id="v_voice" type="range" min="0" max="1" step="0.01" value="1" /></label>
+      <label>pitch <input id="pitch" type="range" min="0.6" max="1.6" step="0.01" value="1" /></label>
+      <label><input id="pos" type="checkbox" /> 3D: <input id="angle" type="range" min="-180" max="180" step="5" value="90" />deg <input id="dist" type="range" min="1" max="60" step="1" value="10" />m</label>
+    </div>
+    <div id="board"></div>
+    <h2>Self test (OfflineAudioContext)</h2>
+    <div class="row"><button id="test">run window.__audioSelfTest()</button></div>
+    <pre id="out">not run</pre>
+    <script type="module">
+      /*
+       * Dev harness for src/client/audio/**: a button for every SfxId, weapon, voice line, loop and
+       * music track / mood, an intensity slider, and window.__audioSelfTest(verbose = true) which
+       * renders everything offline and reports { ok, total, failed, rows }.
+       */
+      import { createAudio, SFX_IDS, WEAPON_IDS, LOOP_IDS, VOICE_LINES, MOOD_IDS } from '/src/client/audio/audio.ts';
+      import { audioSelfTest } from '/src/client/audio/selftest.ts';
+
+      const base = location.origin + '/';
+      const audio = createAudio(base);
+      const $ = (id) => document.getElementById(id);
+      const board = $('board');
+      let unlocked = false;
+      const unlock = () => {
+        if (!unlocked) {
+          unlocked = true;
+          audio.unlock();
+          volumes();
+          $('state').textContent = 'unlocked';
+        }
+      };
+      addEventListener('pointerdown', unlock, true);
+      addEventListener('keydown', unlock, true);
+
+      const volumes = () => audio.setVolumes({ master: +$('v_master').value, sfx: +$('v_sfx').value, music: +$('v_music').value, voice: +$('v_voice').value });
+      for (const id of ['v_master', 'v_sfx', 'v_music', 'v_voice']) $(id).addEventListener('input', volumes);
+
+      const opts = () => {
+        const o = { pitch: +$('pitch').value };
+        if ($('pos').checked) {
+          const a = (+$('angle').value * Math.PI) / 180;
+          const d = +$('dist').value;
+          // Listener at the origin looking down -Z; +90 deg = to the right.
+          o.pos = { x: Math.sin(a) * d, y: 0, z: -Math.cos(a) * d };
+        }
+        return o;
+      };
+
+      const section = (title, cls) => {
+        const h = document.createElement('h2');
+        h.textContent = title;
+        const row = document.createElement('div');
+        row.className = 'row ' + cls;
+        board.append(h, row);
+        return row;
+      };
+      const button = (row, label, fn) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.addEventListener('click', () => fn(b));
+        row.append(b);
+        return b;
+      };
+
+      const groups = [
+        ['UI', 'ui', (id) => id.startsWith('ui_')],
+        ['Player', 'player', (id) => ['step', 'step_soft', 'jump', 'double_jump', 'land', 'land_hard', 'hurt', 'death', 'respawn', 'reload', 'reload_done', 'switch', 'dry', 'zoom'].includes(id)],
+        ['Combat feedback', 'combat', (id) => ['hit', 'hit_head', 'kill', 'impact', 'impact_water', 'whiz', 'melee_swing', 'melee_hit'].includes(id)],
+        ['Abilities', 'ability', (id) => id.startsWith('ab_')],
+        ['Meme stingers', 'meme', (id) => ['airhorn', 'vine_boom', 'sad_trombone', 'bruh', 'wow', 'oiia', 'happy', 'chipi', 'record_scratch', 'tada', 'rimshot', 'fart'].includes(id)],
+      ];
+      const used = new Set();
+      const rows = groups.map(([title, cls, test]) => [section(title, cls), test]);
+      const world = section('World', 'world');
+      for (const id of SFX_IDS) {
+        const hit = rows.find(([, test]) => test(id));
+        button(hit ? hit[0] : world, id, () => audio.play(id, opts()));
+        used.add(id);
+      }
+
+      const weapons = section('Weapons (weaponFire)', 'weapon');
+      for (const id of WEAPON_IDS) {
+        button(weapons, id, () => audio.weaponFire(id, opts()));
+        button(weapons, id + ' x6', () => {
+          for (let i = 0; i < 6; i++) setTimeout(() => audio.weaponFire(id, opts()), i * 90);
+        });
+      }
+
+      const voices = section('Voice lines', 'voice');
+      for (const id of VOICE_LINES) button(voices, id, () => audio.voice(id, opts()));
+
+      const loops = section('Loops', 'world');
+      for (const id of LOOP_IDS) {
+        let stop = null;
+        button(loops, id, (b) => {
+          if (stop) {
+            stop();
+            stop = null;
+          } else stop = audio.loop(id, opts());
+          b.classList.toggle('on', !!stop);
+        });
+      }
+
+      const music = section('Music', 'music');
+      button(music, 'menu', () => audio.music('menu'));
+      for (const mood of MOOD_IDS) button(music, 'battle: ' + mood, () => audio.music('battle', mood));
+      button(music, 'victory', () => audio.music('victory'));
+      button(music, 'none', () => audio.music('none'));
+      const lab = document.createElement('label');
+      lab.innerHTML = 'intensity <input id="intensity" type="range" min="0" max="1" step="0.01" value="0" /> <span id="ival">0.00</span>';
+      music.append(lab);
+      $('intensity').addEventListener('input', () => {
+        audio.setIntensity(+$('intensity').value);
+        $('ival').textContent = (+$('intensity').value).toFixed(2);
+      });
+
+      audio.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+      let last = performance.now();
+      const frame = (now) => {
+        audio.update(Math.min(0.1, (now - last) / 1000));
+        last = now;
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+
+      window.__audioSelfTest = (verbose = true) => audioSelfTest(base, verbose);
+      $('test').addEventListener('click', async () => {
+        $('out').textContent = 'rendering...';
+        const r = await window.__audioSelfTest();
+        $('out').textContent = (r.ok ? 'ALL OK' : 'FAILED:\n' + r.failed.join('\n')) + ` (${r.total} checks)\n\n` + r.rows.join('\n');
+      });
+      window.__ready = true;
+    </script>
+  </body>
+</html>

@@ -394,10 +394,10 @@ class Effects implements IEffects {
       S.add = 1;
       S.shrink = false;
       S.color(0xfff3c4, 0.9);
-      S.emit(FR.GLOW, x, y + 0.4, z, 0, 0, 0, 0.16, R * 1.4, R * 2.4);
+      S.emit(FR.GLOW, x, y + R * 0.6, z, 0, 0, 0, 0.16, R * 1.0, R * 1.7);
       S.shrink = false;
       S.color(0xffffff, 0.95);
-      S.emit(FR.RING_THICK, x, y + 0.45, z, 0, 0, 0, 0.3, R * 0.35, R * 1.9);
+      S.emit(FR.RING, x, y + R * 0.55, z, 0, 0, 0, 0.3, R * 0.3, R * 1.05);
       Q.color(0xffffff, 0.9);
       Q.grow = 0.36;
       Q.fadeOut = 0.2;
@@ -537,9 +537,6 @@ class Effects implements IEffects {
       Q.fadeOut = 0.25;
       Q.delay = 0.09;
       Q.emit(RINGS, FR.RING_THICK, x, y + 0.03, z, 0, 1, 0, R * 0.2, R * 1.6, 0.46);
-      S.shrink = false;
-      S.color(0xffffff, 0.8);
-      S.emit(FR.RING, x, y + 0.5, z, 0, 0, 0, 0.3, R * 0.3, R * 1.5);
       const dust = this.n(14);
       for (let i = 0; i < dust; i++) {
         const a = (i / dust) * TAU + rnd() * 0.3;
@@ -566,7 +563,7 @@ class Effects implements IEffects {
       S.add = 1;
       S.shrink = false;
       S.color(0xffffff, 0.85);
-      S.emit(FR.GLOW, x, y + 0.4, z, 0, 0, 0, 0.2, R * 1.2, R * 2.2);
+      S.emit(FR.GLOW, x, y + R * 0.6, z, 0, 0, 0, 0.2, R * 1.0, R * 1.7);
       Q.grow = 0.42;
       Q.fadeOut = 0.22;
       Q.emit(RINGS, FR.RAINBOW_RING, x, y + 0.03, z, 0, 1, 0, R * 0.3, R * 2.1, 0.5);
@@ -690,7 +687,7 @@ class Effects implements IEffects {
     const spark = color === 0xffffff ? 0xfff3c4 : lighten(color, 0.35);
     S.shrink = false;
     S.color(color, 0.95);
-    S.emit(FR.RING, x, y + 0.1, z, 0, 0.4, 0, 0.42, 0.3, 1.5);
+    S.emit(FR.RING, x, y + 0.65, z, 0, 0.2, 0, 0.42, 0.3, 1.25);
     Q.color(color, 0.85);
     Q.grow = 0.38;
     Q.fadeOut = 0.2;
