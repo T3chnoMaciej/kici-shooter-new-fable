@@ -72,6 +72,9 @@ export const HAT_NAMES: Record<HatId, L10n> = {
   wizard: { pl: 'Kapelusz czarodzieja', en: 'Wizard hat' },
   crown: { pl: 'Korona', en: 'Crown' },
   halo67: { pl: 'Aureola 67', en: 'Halo 67' },
+  santa: { pl: 'Czapka Mikołaja', en: 'Santa hat' },
+  antlers: { pl: 'Rogi renifera', en: 'Reindeer antlers' },
+  star: { pl: 'Pierwsza Gwiazdka', en: 'First Star' },
 };
 
 export const SKIN_NAMES: Record<SkinId, L10n> = {
@@ -80,6 +83,8 @@ export const SKIN_NAMES: Record<SkinId, L10n> = {
   cardboard: { pl: 'Kartonowa', en: 'Cardboard' },
   gold: { pl: 'Złota Rybka', en: 'Goldfish' },
   rainbow: { pl: 'Tęczowy Doppler', en: 'Rainbow Doppler' },
+  piernik: { pl: 'Piernikowa', en: 'Gingerbread' },
+  lampki: { pl: 'Lampki z Choinki', en: 'Fairy Lights' },
 };
 
 export const EMOTE_NAMES: Record<EmoteId, L10n> = {
@@ -103,6 +108,9 @@ export const TITLES: Record<string, L10n> = {
   rodzic: { pl: 'Rodzic po 1000 Czytaniach', en: 'Parent After 1000 Readings' },
   sigma: { pl: 'Sigma', en: 'Sigma' },
   sixseven: { pl: 'SIX SEVEN', en: 'SIX SEVEN' },
+  barszcz: { pl: 'Plama z Barszczu', en: 'Beetroot Stain' },
+  karp: { pl: 'Karp z Wanny', en: 'Bathtub Carp' },
+  samwkuwecie: { pl: 'Sam w Kuwecie', en: 'Litter Box Alone' },
 };
 
 /** Everything unlocked at level 1 is free from the start. */

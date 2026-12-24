@@ -18,6 +18,8 @@ import type { LabelKind, SkyArt, SurfaceInfo, SurfaceKey } from './surfaces';
 import { createDecor } from './decor';
 import type { DecorInstance } from './decor';
 import { bakeStatic, disposeBaked } from './bake';
+import { xmasActive } from '../../shared/xmas';
+import { buildXmasScene, xmasDecor } from './xmas-scene';
 
 type N3 = [number, number, number];
 type Arr = ArrayLike<number>;
@@ -1113,7 +1115,8 @@ export function buildMapScene(map: MapDef, quality: Quality): IMapScene {
   const instances: DecorInstance[] = [];
   const animated: DecorInstance[] = [];
   const statics: THREE.Object3D[] = [];
-  for (const d of map.decor) {
+  const xmas = xmasActive() ? buildXmasScene(map, quality) : null;
+  for (const d of xmas ? xmasDecor(map) : map.decor) {
     let inst: DecorInstance | null = null;
     try {
       inst = createDecor(d, quality);
@@ -1129,6 +1132,10 @@ export function buildMapScene(map: MapDef, quality: Quality): IMapScene {
       group.add(inst.object);
       animated.push(inst);
     } else statics.push(inst.object);
+  }
+  if (xmas) {
+    group.add(xmas.group);
+    statics.push(...xmas.statics);
   }
   let baked: THREE.Group | null = null;
   if (statics.length > 0) {
@@ -1146,6 +1153,7 @@ export function buildMapScene(map: MapDef, quality: Quality): IMapScene {
       sky.root.position.copy(cameraPos);
       sky.time.value = timeS;
       updateSurfaces(dtS, timeS);
+      if (xmas) xmas.update(timeS);
       updatePads(timeS, dtS);
       if (chevTex) chevTex.offset.y = -((timeS * 0.9) % 1);
       if (spiralTex) spiralTex.rotation = timeS * 1.3;
@@ -1171,6 +1179,7 @@ export function buildMapScene(map: MapDef, quality: Quality): IMapScene {
       disposed = true;
       releaseOutlines(group);
       for (const inst of instances) inst.dispose?.();
+      xmas?.dispose();
       if (baked) disposeBaked(baked);
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();

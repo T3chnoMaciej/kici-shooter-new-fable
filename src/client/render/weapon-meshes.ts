@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import type { SkinId, WeaponId } from '../../shared/types';
-import { animateRainbow, arcY, arcZ, box, caps, capsY, CELL, cyl, cylY, disc, G, ico, instantiate, Kit, lathe, patch, plane, poly, prof, rrect, sph, starPath, torus, tube } from './weapon-kit';
+import { animateLights, animateRainbow, arcY, arcZ, box, caps, capsY, CELL, cyl, cylY, disc, G, ico, instantiate, Kit, KNOWN_SKINS, lathe, patch, plane, poly, prof, rrect, sph, starPath, torus, tube } from './weapon-kit';
 import type { Template, V3 } from './weapon-kit';
 
 const PI = Math.PI;
@@ -849,6 +849,7 @@ export interface WeaponMeshOpts {
  * Call releaseOutlines(obj) (toon.ts) when you throw the object away.
  */
 export function createWeaponMesh(id: WeaponId, skin: SkinId, opts: WeaponMeshOpts = {}): THREE.Object3D {
+  if (!KNOWN_SKINS.has(skin)) skin = 'default';
   const os = opts.outline ?? 1;
   const key = `${id}|${skin}|${os}`;
   let tpl = templates.get(key);
@@ -867,11 +868,13 @@ export function createWeaponMesh(id: WeaponId, skin: SkinId, opts: WeaponMeshOpt
   const obj = instantiate(tpl, opts.halos ?? true);
   obj.userData.weaponId = id;
   const halo = obj.getObjectByName('halo');
-  if (skin === 'rainbow' || halo) {
+  if (skin === 'rainbow' || skin === 'lampki' || halo) {
     const base = halo ? halo.scale.x : 0;
     const rainbow = skin === 'rainbow';
+    const lights = skin === 'lampki';
     obj.userData.animate = (t: number): void => {
       if (rainbow) animateRainbow(t);
+      if (lights) animateLights(t);
       if (halo) halo.scale.setScalar(base * (1 + 0.12 * Math.sin(t * 9)));
     };
   }

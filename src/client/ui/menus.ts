@@ -19,6 +19,7 @@ import { mainScreen } from './screens/main';
 import { onlineScreen } from './screens/online';
 import { loadingPage, playScreen } from './screens/play';
 import { settingsScreen } from './screens/settings';
+import { xmasScreen } from './screens/xmas';
 
 registerStrings({
   'c.back': { pl: 'Wróć', en: 'Back' },
@@ -38,6 +39,7 @@ const FACTORIES: Record<ScreenId, ScreenFactory> = {
   leaderboard: leaderboardScreen,
   settings: settingsScreen,
   howto: howtoScreen,
+  xmas: xmasScreen,
 };
 
 /** IMenus plus a direct "open this screen" entry used by the dev harness (dev/menus.html). */
@@ -61,6 +63,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
   let loadingEl: HTMLElement | null = null;
   let open = false;
   let howtoTimer = 0;
+  let fromCats = false;
 
   const setOpen = (v: boolean): void => {
     open = v;
@@ -105,6 +108,10 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
   };
 
   const back = (): void => {
+    if (cur?.id === 'xmas' && fromCats) {
+      show('cats', true);
+      return;
+    }
     if (overlay) {
       const o = overlay;
       overlay = null;
@@ -118,6 +125,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
   };
 
   const show = (id: ScreenId, animate: boolean): void => {
+    fromCats = id === 'xmas' && cur?.id === 'cats'; // a locked Christmas hat leads to the table and back
     drop(animate);
     const ctx: ScreenCtx = {
       deps,

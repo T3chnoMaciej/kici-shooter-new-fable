@@ -286,13 +286,47 @@ function poop(b: ModelBuilder): void {
   b.detail(sph(0.03, 8, 6), INK, 0, 0.12, -0.176, 0, 0, 0, 1.2, 0.45, 0.4);
 }
 
+/** Two loops and a knot. */
+function bow(b: ModelBuilder, x: number, y: number, z: number, s: number, color: number = PALETTE.red): void {
+  for (const k of [-1, 1]) b.add(torus(0.06, 0.024, 10), color, x + k * 0.075 * s, y + 0.02 * s, z, 0, 0, k * 0.35, 1.25 * s, 0.8 * s, s);
+  b.add(sph(0.034, 8, 6), color, x, y, z, 0, 0, 0, s, s, s);
+}
+
+/** Christmas wrapping on top of the usual pickup: same shape and main colour, so nobody has to relearn it. */
+function wrap(b: ModelBuilder, id: ModelId): void {
+  if (id === 'armor') {
+    b.detail(box(0.055, 0.446, 0.12), PALETTE.red, -0.15, 0, 0);
+    b.detail(box(0.055, 0.446, 0.12), PALETTE.red, 0.15, 0, 0);
+    b.detail(box(0.446, 0.055, 0.122), PALETTE.red, 0, -0.09, 0);
+    bow(b, 0, 0.255, 0, 1.25);
+  } else if (id === 'kibble') {
+    // white icing piped along the edges
+    for (const z of [-0.104, 0.104]) {
+      for (let i = 0; i < 5; i++) b.detail(sph(0.026, 6, 5), 0xfffdf6, -0.14 + i * 0.07, 0.165, z, 0, 0, 0, 1.3, 1, 0.5);
+      for (let i = 0; i < 5; i++) b.detail(sph(0.02, 6, 5), 0xfffdf6, -0.14 + i * 0.07, -0.185, z, 0, 0, 0, 1.3, 1, 0.5);
+    }
+    bow(b, 0, 0.3, 0, 1);
+  } else if (id === 'tuna') {
+    bow(b, -0.04, 0.14, 0, 0.95);
+  } else if (id === 'chonk') {
+    bow(b, -0.09, -0.11, 0.05, 0.9, PALETTE.green);
+  } else if (id === 'catnip' || id === 'catnip67') {
+    // the sprig dressed up as a tiny tree
+    const at = [-0.17, -0.05, 0.02, 0.18, 0.02, 0.03, 0, 0.09, 0.17, -0.13, 0.17, 0.02, 0.12, 0.21, 0.02];
+    const c = [PALETTE.red, PALETTE.yellow, PALETTE.blue, PALETTE.yellow, PALETTE.red];
+    for (let i = 0; i < 5; i++) b.detail(sph(0.032, 8, 6), c[i], at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
+    b.add(cone(0.05, 0.09, 5), PALETTE.yellow, 0, 0.4, 0);
+    b.add(cone(0.05, 0.09, 5), PALETTE.yellow, 0, 0.37, 0, Math.PI);
+  }
+}
+
 export type ModelId = 'milk' | 'tuna' | 'cream' | 'kibble' | 'armor' | 'catnip' | 'catnip67' | 'chonk' | 'tecza' | 'sledz' | 'fishshot' | 'drapak' | 'mine';
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
 /** Shared (never disposed) merged geometry of a prop. `hull` = ink outline thickness, 0 = none. */
-export function getModel(id: ModelId, hull: number): THREE.BufferGeometry {
-  const key = `${id}|${hull}`;
+export function getModel(id: ModelId, hull: number, festive = false): THREE.BufferGeometry {
+  const key = `${id}|${hull}${festive ? '|xmas' : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const b = new ModelBuilder();
@@ -337,6 +371,7 @@ export function getModel(id: ModelId, hull: number): THREE.BufferGeometry {
       poop(b);
       break;
   }
+  if (festive) wrap(b, id);
   const geo = b.build(hull);
   cache.set(key, geo);
   return geo;

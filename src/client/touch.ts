@@ -2,8 +2,10 @@
  * Kici-Shooter 67 - on-screen controls for phones. Feeds the same Input the keyboard and mouse feed,
  * so the simulation, prediction and server see a perfectly ordinary player.
  *
- * Left part of the screen: floating joystick (gentle push = quiet walk). Everywhere else: drag to look.
- * Elements with data-kt are buttons; those in HOLD can be dragged to aim while they are held.
+ * Left part of the screen: floating joystick (gentle push = quiet walk). Everywhere else: the aiming thumb,
+ * by default a swipe pad like in mobile shooters, or a real right stick (settings.aimStick).
+ * Elements with data-kt are buttons. HOLD ones work at once and can be dragged to aim while held. TAP ones
+ * only count as a short tap: a thumb that starts aiming on top of them just aims.
  * All touches are handled on the HUD root (one listener set), so any number of fingers work together.
  */
 import { WEAPONS } from '../shared/defs';
@@ -16,6 +18,8 @@ export interface TouchDeps {
   input: Input;
   openChat(): void;
   wheel(): EmoteId[];
+  /** True = the right thumb is a stick, false = a swipe pad. */
+  aimStick(): boolean;
 }
 
 export interface TouchControls {
@@ -25,8 +29,11 @@ export interface TouchControls {
   release(): void;
 }
 
-const HOLD = new Set<string>(['fire', 'jump', 'reload', 'ability', 'alt']);
-const EDGE = new Set<string>(['pause', 'camera', 'emote67', 'cats', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6']);
+const HOLD = new Set<string>(['fire', 'jump', 'alt']);
+const TAP = new Set<string>(['ability', 'reload', 'crouch', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6']);
+const EDGE = new Set<string>(['pause', 'camera', 'emote67', 'cats']);
+const TAP_SLOP = 14; // px
+const TAP_MS = 900;
 
 const STICK_R = 50;
 const STICK_DEAD = 0.18;
@@ -36,6 +43,8 @@ const STICK_WALK = 0.55;
 const LOOK_GAIN = 2.5;
 const LOOK_ACCEL_FROM = 0.45; // px per ms
 const LOOK_ACCEL_MAX = 1.3;
+/** Right stick: mouse-like pixels per second at full deflection. */
+const AIM_SPEED = 1500;
 
 const svg = (body: string): string => `<svg viewBox="0 0 48 48" fill="none" stroke="#2a2233" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICONS: Record<string, string> = {
@@ -53,10 +62,14 @@ const ICONS: Record<string, string> = {
 };
 
 interface Finger {
-  role: 'stick' | 'look' | 'none';
+  role: 'stick' | 'look' | 'aim' | 'none';
   /** Held action button (may be combined with look). */
   action: ActionId | null;
   el: HTMLElement | null;
+  /** Where and when it landed. */
+  x0: number;
+  y0: number;
+  t0: number;
   /** What the lift does (chat must open inside the touchend: iOS only then shows the keyboard). */
   tap: string;
   x: number;
@@ -88,7 +101,12 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   const stick = div('kt-stick', root);
   const knob = div('kt-knob', stick);
   const pad = div('kt-pad', root);
+  // the swipe pad's thumb mark: rests in the empty aiming area, jumps under the thumb
+  const aim = div('kt-aim', root);
+  const aimKnob = div('kt-aim-knob', aim);
   btn(pad, 'fire');
+  // second trigger for the left hand: shoot while the right thumb keeps aiming
+  btn(pad, 'fire').classList.add('kt-fire2');
   btn(pad, 'jump');
   const crouchBtn = btn(pad, 'crouch');
   btn(pad, 'reload');
@@ -99,7 +117,6 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   // HUD pieces that double as buttons
   const tag = (sel: string, id: string): void => hud.querySelectorAll<HTMLElement>(sel).forEach((e, i) => (e.dataset.kt = id.replace('#', String(i + 1))));
   tag('.kh-ab', 'ability');
-  tag('.kh-gun', 'reload');
   tag('.kh-slot', 'slot#');
   tag('.kh-mi', 'scoreboard');
   tag('.kh-death-cats', 'cats');
@@ -110,6 +127,9 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   let altShown = '';
   let lastWeapon = '';
   let lastPhase = '';
+  let aimX = 0;
+  let aimY = 0;
+  let lastT = 0;
 
   const setCrouch = (on: boolean): void => {
     input.setVirtual('crouch', on);
@@ -141,13 +161,42 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     knob.style.transform = '';
   };
 
-  const lift = (id: number, f: Finger, cancelled: boolean): void => {
+  const showAim = (f: Finger, x: number, y: number): void => {
+    const dx = x - f.x0;
+    const dy = y - f.y0;
+    const len = Math.hypot(dx, dy);
+    const k = len > STICK_R ? STICK_R / len : 1;
+    aimKnob.style.transform = `translate(${(dx * k).toFixed(1)}px,${(dy * k).toFixed(1)}px)`;
+    aimX = (dx * k) / STICK_R;
+    aimY = (dy * k) / STICK_R;
+  };
+  const dropAim = (): void => {
+    if ([...fingers.values()].some((o) => o.role === 'aim')) return;
+    aimX = aimY = 0;
+    aim.classList.remove('is-held');
+    aim.style.left = aim.style.top = '';
+    aimKnob.style.transform = '';
+  };
+  const doTap = (id: string): void => {
+    if (id === 'crouch') setCrouch(!input.isDown('crouch'));
+    else if (id.startsWith('slot')) input.pushEdge(id as EdgeAction);
+    else {
+      // pressed and released at once: Input keeps it for exactly one tick
+      input.setVirtual(id as ActionId, true);
+      input.setVirtual(id as ActionId, false);
+    }
+  };
+
+  const lift = (id: number, f: Finger, cancelled: boolean, at = 0): void => {
     fingers.delete(id);
     f.el?.classList.remove('is-down');
     if (f.role === 'stick') dropStick();
     // two fingers may hold the same action (gun card + reload button)
     if (f.action && ![...fingers.values()].some((o) => o.action === f.action)) input.setVirtual(f.action, false);
-    if (!cancelled && f.tap === 'chat') deps.openChat();
+    if (f.role === 'look' || f.role === 'aim') dropAim();
+    if (cancelled || !f.tap) return;
+    if (f.tap === 'chat') deps.openChat();
+    else if (at - f.t0 < TAP_MS) doTap(f.tap);
   };
   /** A finger whose end we never saw (system gesture, alert) must not keep the gun firing. */
   const reconcile = (live: TouchList): void => {
@@ -162,8 +211,10 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     } else if (id === 'emoteWheel') input.setVirtual('emoteWheel', true);
     else if (id === 'scoreboard') input.setVirtual('scoreboard', true);
     else if (id === 'chat') f.tap = 'chat';
-    else if (id === 'crouch') setCrouch(!input.isDown('crouch'));
-    else if (id === 'alt' && altToggle) setAlt(!input.isDown('alt'));
+    else if (TAP.has(id)) {
+      f.tap = id;
+      f.role = 'look';
+    } else if (id === 'alt' && altToggle) setAlt(!input.isDown('alt'));
     else if (HOLD.has(id)) {
       f.action = id as ActionId;
       input.setVirtual(f.action, true);
@@ -184,7 +235,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
         e.preventDefault(); // no synthetic mouse, no text loupe, no scrolling
         // touching the world with the keyboard up puts the keyboard away
         if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-        const f: Finger = { role: 'none', action: null, el: b, tap: '', x: t.clientX, y: t.clientY, t: e.timeStamp };
+        const f: Finger = { role: 'none', action: null, el: b, tap: '', x: t.clientX, y: t.clientY, t: e.timeStamp, x0: t.clientX, y0: t.clientY, t0: e.timeStamp };
         if (b) {
           b.classList.add('is-down');
           if (!(wasBoard && b.dataset.kt === 'scoreboard')) pressButton(b.dataset.kt!, f);
@@ -193,7 +244,12 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
           stick.classList.add('is-held');
           stick.style.left = f.x + 'px';
           stick.style.top = f.y + 'px';
-        } else f.role = 'look';
+        } else {
+          f.role = 'aim';
+          aim.classList.add('is-held');
+          aim.style.left = f.x + 'px';
+          aim.style.top = f.y + 'px';
+        }
         fingers.set(t.identifier, f);
       }
     },
@@ -207,7 +263,12 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
         if (!f) continue;
         e.preventDefault();
         if (f.role === 'stick') moveStick(f, t.clientX, t.clientY);
-        else if (f.role === 'look') {
+        else if (f.role === 'look' || f.role === 'aim') {
+          if (f.tap && f.tap !== 'chat' && Math.hypot(t.clientX - f.x0, t.clientY - f.y0) > TAP_SLOP) f.tap = '';
+          if (f.role === 'aim') {
+            showAim(f, t.clientX, t.clientY);
+            if (deps.aimStick()) continue; // turned frame by frame in update()
+          }
           const dx = t.clientX - f.x;
           const dy = t.clientY - f.y;
           const v = Math.hypot(dx, dy) / Math.max(4, e.timeStamp - f.t);
@@ -226,7 +287,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
       const f = fingers.get(t.identifier);
       if (!f) continue;
       if (e.cancelable) e.preventDefault();
-      lift(t.identifier, f, e.type === 'touchcancel');
+      lift(t.identifier, f, e.type === 'touchcancel', e.timeStamp);
     }
   };
   hud.addEventListener('touchend', onEnd, { passive: false });
@@ -241,6 +302,12 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
 
   return {
     update(view: WorldView): void {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      const push = Math.hypot(aimX, aimY);
+      // squared response: fine near the centre, quick at the rim
+      if (push > 0.08 && deps.aimStick()) input.lookBy(aimX * push * AIM_SPEED * dt, aimY * push * AIM_SPEED * 0.7 * dt);
       const local = view.local;
       // nothing latched may outlive its moment: the wheel dies with the cat, the board with the match
       if (!local?.alive) input.setVirtual('emoteWheel', false);

@@ -48,6 +48,8 @@ export interface Settings {
   /** Extra sensitivity multiplier while scoped. */
   zoomSensitivity: number;
   invertY: boolean;
+  /** Phone: the right thumb is a stick (hold to keep turning) instead of a swipe pad. */
+  aimStick: boolean;
   fov: number; // degrees, 70..110
   quality: Quality | 'auto';
   /** Render resolution scale 0.5..1 (of device pixels, capped). */
@@ -110,6 +112,10 @@ export interface Profile {
   local: Record<string, LocalRecord>;
   lastServer: string;
   seenHowTo: boolean;
+  /** Christmas event: bombki of the running season (shared/xmas.ts). */
+  xmas: { season: string; bombki: number };
+  /** Rewards from events, kept forever ("hat:santa"). */
+  extras: string[];
   /** Offline setup remembered between sessions. */
   lastOffline: { mapId: string; bots: number; botLevel: 'kociak' | 'dachowiec' | 'sigma' };
 }
@@ -137,6 +143,7 @@ export function defaultSettings(): Settings {
     sensitivity: 1,
     zoomSensitivity: 1,
     invertY: false,
+    aimStick: false,
     fov: 90,
     quality: 'auto',
     renderScale: 1,
@@ -171,6 +178,8 @@ export function defaultProfile(): Profile {
     local: {},
     lastServer: '',
     seenHowTo: false,
+    xmas: { season: '', bombki: 0 },
+    extras: [],
     lastOffline: { mapId: '', bots: 8, botLevel: 'dachowiec' },
   };
 }
@@ -216,6 +225,7 @@ export function loadProfile(): Profile {
   out.stats = { ...d.stats, ...(p.stats ?? {}) };
   out.cosmetics = { ...d.cosmetics, ...(p.cosmetics ?? {}) };
   out.lastOffline = { ...d.lastOffline, ...(p.lastOffline ?? {}) };
+  if (!Array.isArray(out.extras)) out.extras = [];
   if (!Array.isArray(out.wheel) || out.wheel.length !== 8) out.wheel = [...EMOTES];
   return out;
 }

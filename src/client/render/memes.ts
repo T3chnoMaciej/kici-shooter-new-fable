@@ -1119,6 +1119,101 @@ const POSTERS: Record<string, PosterDef> = {
       drawText(c, 'ŚLEDŹ', CX, 560, 150, { maxW: 444, shadow: 8, stroke: '#12142e', shadowColor: C.teal, fill: C.yellow });
     },
   },
+  // --- Christmas event: the carp from the bathtub --------------------------------------------
+  karp: {
+    bg: '#bfe6e2',
+    draw(d, c) {
+      tileGrid(c, 62, '#d8f2ee', 5);
+      drawText(c, 'KARP TO TEŻ', CX, 86, 92, { maxW: 440, shadow: 6, rot: -0.02 });
+      // cat with a towel, waiting for its turn since Tuesday
+      catBody(d, 116, 372, 120, 170, FUR.ginger, FUR.cream);
+      drawCatHead(d, 116, 304, 72, { fur: FUR.ginger, expr: 'side', lookX: 1, stripes: '#d9843f' });
+      d.rect(68, 372, 96, 34, C.pink, 12);
+      d.rect(136, 378, 34, 96, C.pink, 8);
+      // the carp
+      d.blob([[262, 470], [250, 350], [268, 250], [322, 196], [376, 216], [404, 300], [408, 470]], '#d9a04a');
+      d.blob([[336, 470], [344, 360], [352, 280], [384, 290], [398, 360], [400, 470]], '#f5d999', false);
+      for (const [x, y] of [[282, 350], [306, 330], [284, 392], [310, 374], [288, 434], [314, 418]] as Pt[]) d.arc(x, y, 13, 0.1, Math.PI - 0.1, 4, '#a8742c');
+      d.circle(318, 262, 25, '#ffffff');
+      d.dot(323, 265, 11);
+      d.circle(380, 258, 20, '#ffffff');
+      d.dot(382, 261, 9);
+      d.ellipse(362, 312, 32, 17, '#f3a98a');
+      d.line([[342, 312], [362, 317], [382, 312]], 5);
+      d.line([[330, 318], [308, 334], [302, 352]], 5);
+      d.line([[392, 316], [410, 328], [416, 344]], 5);
+      d.ellipse(246, 420, 40, 20, '#e8743c', -0.7);
+      // hat
+      d.poly([[272, 224], [404, 226], [312, 140]], C.red);
+      d.limb([[270, 228], [336, 212], [404, 232]], 24, '#ffffff');
+      d.circle(308, 142, 16, '#ffffff');
+      // bathtub + foam
+      d.blob([[150, 456], [CX + 60, 446], [488, 456], [478, 560], [CX + 60, 588], [176, 566]], '#ffffff');
+      d.limb([[150, 458], [CX + 60, 452], [486, 458]], 22, '#fffaf0');
+      for (const [x, y, r] of [[196, 440, 20], [226, 430, 24], [430, 436, 23], [460, 442, 17], [254, 446, 16]] as [number, number, number][]) d.circle(x, y, r, '#f4fbff');
+      d.circle(212, 586, 14, C.yellow);
+      d.circle(430, 584, 14, C.yellow);
+      hand(c, 'łazienka zajęta do 24.12', 322, 520, 27, -0.02, '#5a6a80');
+      drawText(c, 'KOLEGA', CX, 606, 96, { maxW: 400, shadow: 6, fill: C.yellow });
+    },
+  },
+
+  // --- Christmas event: the empty plate -------------------------------------------------------
+  puste_miejsce: {
+    bg: '#31406e',
+    draw(d, c) {
+      // window with the first star
+      d.rect(150, 156, 212, 178, '#1f2a52', 6);
+      for (const [x, y] of [[182, 190], [330, 196], [196, 268], [318, 292], [252, 300]] as Pt[]) d.dot(x, y, 4, '#ffffff');
+      d.star(262, 226, 40, 17, C.yellow);
+      d.line([[256, 158], [256, 178]], 7, '#fff3dc');
+      d.rect(150, 156, 212, 178, null, 6);
+      drawText(c, 'CZEKAMY', CX, 78, 100, { maxW: 430, shadow: 6 });
+      // someone is already under the table, head just above the edge
+      drawCatHead(d, 404, 396, 58, { fur: FUR.grey, fur2: '#e9ecf5', expr: 'side', lookX: -1, stripes: '#8a90a6', blush: false });
+      // table with a white cloth and a bit of hay peeking out
+      d.poly([[PX - 10, 432], [W, 432], [W, 566], [PX - 10, 566]], '#fffaf0');
+      for (let x = 34; x < W; x += 52) d.arc(x, 566, 26, 0, Math.PI, 5, INK_CSS);
+      for (const x of [70, 442]) {
+        d.star(x, 526, 20, 9, C.red, 6);
+      }
+      for (let i = 0; i < 22; i++) d.line([[CX - 70 + i * 6 + d.rnd() * 8, 508], [CX - 96 + i * 9, 532 + d.rnd() * 12]], 4, i % 2 ? '#e2c25a' : '#c9a63c');
+      // the plate
+      d.ellipse(CX, 478, 122, 40, '#ffffff');
+      d.ellipse(CX, 474, 78, 23, '#eef3fb');
+      d.line([[104, 458], [96, 506]], 7, '#8a94ab');
+      d.line([[402, 456], [410, 506]], 7, '#8a94ab');
+      hand(c, '(pusty)', CX, 476, 27, 0, '#8a94ab');
+      drawText(c, 'NA GOŚCIA', CX, 590, 74, { maxW: 430, shadow: 6, fill: C.yellow });
+      hand(c, 'gość już jest pod stołem', CX, 633, 23, 0, '#dfe6ff');
+    },
+  },
+
+  // --- Christmas event: uncle has a question --------------------------------------------------
+  wujek: {
+    bg: '#f6d9c4',
+    draw(d, c) {
+      d.hatch(PX, PY, PW, PH, '#fbe8da', 30, 10, 0.9);
+      drawText(c, 'WUJEK PYTA', CX, 82, 100, { maxW: 440, shadow: 6 });
+      speech(d, 40, 134, 268, 138, [226, 322], ['A kiedy', 'jakieś kocięta?'], 36);
+      hand(c, 'a w szkole jak?', 392, 158, 27, 0.1, '#8a5a3a');
+      hand(c, 'a prawko?', 408, 212, 27, -0.06, '#8a5a3a');
+      suit(d, 268, 440, 300, 200, '#7a5a48', C.red);
+      drawCatHead(d, 268, 364, 96, { fur: '#c98f5a', expr: 'smug', stripes: '#9a6638' });
+      // moustache of authority
+      d.blob([[268, 396], [228, 384], [190, 402], [176, 430], [216, 426], [268, 414]], '#6b4326');
+      d.blob([[268, 396], [308, 384], [346, 402], [360, 430], [320, 426], [268, 414]], '#6b4326');
+      // herring on a fork
+      d.line([[418, 560], [432, 430]], 9, '#8a94ab');
+      d.ellipse(434, 410, 44, 17, '#8fb6d2', -0.5);
+      d.poly([[398, 430], [372, 432], [388, 456]], '#5b8fb5');
+      d.dot(456, 396, 4);
+      c.fillStyle = '#fffaf0';
+      c.fillRect(PX, 560, PW, 100);
+      d.line([[PX, 560], [W - PX, 560]], 6);
+      drawText(c, 'KOTEK JE SAŁATKĘ', CX, 602, 52, { maxW: 440, shadow: 4, fill: C.yellow });
+    },
+  },
 };
 
 export const POSTER_IDS: string[] = Object.keys(POSTERS);

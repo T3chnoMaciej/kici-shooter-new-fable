@@ -9,6 +9,7 @@ import './touch-hud.css';
 import './hud/strings';
 import type { HudDeps, HudFrame, IHud, WorldView } from '../contracts';
 import type { GameEvent, MapDef, MatchResult } from '../../shared/types';
+import { xmasActive } from '../../shared/xmas';
 import { JOIN_LINES, LEAVE_LINES, fillLine, pick } from '../../shared/texts';
 import { onLangChange, t, tr } from '../i18n';
 import { add, classOf, h, type HudCtx } from './hud/dom';
@@ -109,6 +110,7 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
       }
       lastPhase = phase;
       el.dataset.phase = phase;
+      el.classList.toggle('is-xmas', xmasActive());
     }
     const playing = phase === 'live' || phase === 'warmup';
     const dead = playing && !!local && !local.alive;
@@ -155,6 +157,11 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
         chat.system(fillLine(pick(LEAVE_LINES, Math.random()), { n: ev.name }));
         break;
       case 'announce': {
+        if (ev.key === 'xmas_star') {
+          announce.star();
+          info.star(view);
+          break;
+        }
         if (SKIP_ANNOUNCE.has(ev.key)) break;
         if (!GLOBAL_ANNOUNCE.has(ev.key) && ev.by !== view.localId) break;
         const txt = announceText(ev.key);

@@ -2,11 +2,13 @@
 import { CLASSES, CLASS_IDS, WEAPONS } from '../../../shared/defs';
 import { EMOTE_NAMES, HAT_NAMES, SKIN_NAMES, TITLES, UNLOCKS, isUnlocked, type UnlockKind } from '../../../shared/progression';
 import { EMOTES, type ClassId, type EmoteId, type HatId, type SkinId } from '../../../shared/types';
+import { DISHES, isEventItem, xmasActive } from '../../../shared/xmas';
 import { registerStrings, t, tr } from '../../i18n';
 import { isTouch } from '../../platform';
 import { CHECK, PADLOCK, PAW, STAR, STAR_EMPTY, add, classHead, clamp, clear, h, hex, mountPreview, pageFrame, svg, tabBar, type Screen, type ScreenCtx } from './common';
 import { keyName } from './keys';
 import { select } from './play';
+import { BAUBLE, bombkiText, dishFor, wantDish } from './xmas';
 
 registerStrings({
   'k.title': { pl: 'Koty', en: 'Cats' },
@@ -26,6 +28,7 @@ registerStrings({
   'k.ability.touch': { pl: 'Kocia zdolność - co {0} s', en: 'Cat ability - every {0} s' },
   'k.passive': { pl: 'Zawsze', en: 'Always' },
   'k.locked': { pl: 'Odblokujesz na poziomie {0}', en: 'Unlocks at level {0}' },
+  'k.xmas': { pl: 'Kocia Wigilia: {0} ({1})', en: 'Kitty Christmas Eve: {0} ({1})' },
   'k.notitle': { pl: 'Bez tytułu', en: 'No title' },
   'k.preview': { pl: 'Podgląd tańca', en: 'Emote preview' },
   'k.emote.none': { pl: 'Stoi grzecznie', en: 'Standing nicely' },
@@ -45,6 +48,9 @@ const SKIN_SWATCH: Record<SkinId, string> = {
   cardboard: 'repeating-linear-gradient(90deg, #c9a26b 0 6px, #b98d57 6px 8px)',
   gold: 'linear-gradient(135deg, #fff3b0, #ffc93c 45%, #d99a1c)',
   rainbow: 'linear-gradient(90deg, #e8413c, #ff8a3c, #ffd23f, #59c46b, #4c8fe6, #8b62d9)',
+  piernik: 'radial-gradient(circle at 50% 50%, #fff 0 22%, transparent 24%) 0 0 / 12px 100%, linear-gradient(#c98046, #a5622f)',
+  lampki:
+    'radial-gradient(circle at 6px 50%, #e8413c 0 3px, transparent 4px) 0 0 / 40px 100%, radial-gradient(circle at 16px 50%, #ffd23f 0 3px, transparent 4px) 0 0 / 40px 100%, radial-gradient(circle at 26px 50%, #7fe08f 0 3px, transparent 4px) 0 0 / 40px 100%, radial-gradient(circle at 36px 50%, #7fc4ff 0 3px, transparent 4px) 0 0 / 40px 100%, #1f5a40',
 };
 
 const unlockLevel = (kind: UnlockKind, id: string): number => UNLOCKS.find((u) => u.kind === kind && u.id === id)?.level ?? 1;
@@ -63,6 +69,14 @@ export function catsScreen(ctx: ScreenCtx): Screen {
   let emote: EmoteId | '' = '';
   let disposePreview: (() => void) | null = null;
   const save = (): void => deps.saveProfile(prof());
+  /** Christmas items: owned forever, waiting on the table during the event (first in the tab), hidden otherwise. */
+  const xmas = xmasActive();
+  const owned = (kind: UnlockKind, id: string): boolean => prof().extras.includes(`${kind}:${id}`);
+  const shelf = <T extends string>(kind: UnlockKind, ids: T[]): T[] => {
+    const event = ids.filter((id) => isEventItem(kind, id) && (xmas || owned(kind, id)));
+    const normal = byLevel(kind, ids.filter((id) => !isEventItem(kind, id)));
+    return xmas ? [...normal.slice(0, 1), ...event, ...normal.slice(1)] : [...normal, ...event];
+  };
 
   const frame = pageFrame(ctx, {
     title: t('k.title'),
@@ -177,20 +191,31 @@ export function catsScreen(ctx: ScreenCtx): Screen {
   const item = (kind: UnlockKind, id: string, name: string, selected: boolean, pick: () => void, swatch?: string): HTMLButtonElement => {
     const free = kind === 'title' && id === '';
     const need = free ? 1 : unlockLevel(kind, id);
-    const locked = !free && !isUnlocked(kind, id, level);
+    const event = isEventItem(kind, id);
+    const locked = !free && !(event ? owned(kind, id) : isUnlocked(kind, id, level));
+    const dish = event ? dishFor(kind, id) : -1;
     const b = h(
       'button',
-      { class: 'ksm-item' + (locked ? ' is-locked' : ''), attrs: { type: 'button', role: 'radio', 'aria-checked': String(selected), 'aria-disabled': String(locked) } },
+      { class: 'ksm-item' + (locked ? ' is-locked' : '') + (event ? ' is-xmas' : ''), attrs: { type: 'button', role: 'radio', 'aria-checked': String(selected), 'aria-disabled': String(locked && !event) } },
       swatch ? h('i', { class: 'ksm-item-swatch', style: `background:${swatch}` }) : null,
       h('span', { class: 'ksm-item-name', text: name }),
-      locked ? h('span', { class: 'ksm-item-lock' }, svg(PADLOCK), h('small', { text: t('c.lvl', need) })) : null,
+      locked ? h('span', { class: 'ksm-item-lock' }, svg(event ? BAUBLE : PADLOCK), h('small', { text: event ? bombkiText(DISHES[dish].need) : t('c.lvl', need) })) : null,
       selected && !locked ? svg(CHECK, 'ksm-item-check') : null,
     );
     if (locked) {
       b.dataset.snd = 'ui_error';
       b.title = t('k.locked', need);
     }
+    if (locked && event) {
+      b.dataset.snd = 'ui_page';
+      b.title = t('k.xmas', tr(DISHES[dish].dish), bombkiText(DISHES[dish].need));
+    }
     b.addEventListener('click', () => {
+      if (locked && event) {
+        wantDish(dish);
+        ctx.go('xmas');
+        return;
+      }
       if (locked) {
         b.classList.remove('is-wiggle');
         void b.offsetWidth;
@@ -258,7 +283,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
     else if (tab === 'hats') {
       grid(
         t('k.hats.h'),
-        byLevel('hat', Object.keys(HAT_NAMES) as HatId[]).map((id) =>
+        shelf('hat', Object.keys(HAT_NAMES) as HatId[]).map((id) =>
           item('hat', id, tr(HAT_NAMES[id]), cos.hat === id, () => {
             cos.hat = id;
           }),
@@ -267,7 +292,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
     } else if (tab === 'skins') {
       grid(
         t('k.skins.h'),
-        byLevel('skin', Object.keys(SKIN_NAMES) as SkinId[]).map((id) =>
+        shelf('skin', Object.keys(SKIN_NAMES) as SkinId[]).map((id) =>
           item(
             'skin',
             id,
@@ -283,7 +308,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
     } else if (tab === 'titles') {
       grid(
         t('k.titles.h'),
-        ['', ...byLevel('title', Object.keys(TITLES).filter((k) => k !== ''))].map((id) =>
+        ['', ...shelf('title', Object.keys(TITLES).filter((k) => k !== ''))].map((id) =>
           item('title', id, id ? tr(TITLES[id]) : t('k.notitle'), cos.title === id, () => {
             cos.title = id;
           }),

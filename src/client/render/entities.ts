@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import type { EntityKind, MapDef, PickupKind } from '../../shared/types';
+import { xmasActive } from '../../shared/xmas';
 import type { EntityView, IEntityRenderer, Quality } from '../contracts';
 import { INK, PALETTE, toonMaterial } from './toon';
 import { FR, RAINBOW, rnd, rr, rs } from './fx-atlas';
@@ -144,8 +145,9 @@ class EntityRenderer implements IEntityRenderer {
     for (const p of map.pickups) perKind.set(p.kind, (perKind.get(p.kind) ?? 0) + 1);
     const meshOf = new Map<PickupKind, THREE.InstancedMesh>();
     const next = new Map<PickupKind, number>();
+    const festive = xmasActive();
     for (const [kind, count] of perKind) {
-      const geo = kind === 'tecza' ? teczaGeometry(hull) : getModel(kind, hull);
+      const geo = kind === 'tecza' ? teczaGeometry(hull) : getModel(kind, hull, festive);
       const mesh = new THREE.InstancedMesh(geo, mat, count);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;

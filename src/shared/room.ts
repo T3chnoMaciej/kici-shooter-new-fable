@@ -15,6 +15,7 @@ import { hash32 } from './math';
 import { sanitizeName } from './protocol';
 import { GameSim } from './sim';
 import type { ClientMsg, GameEvent, InputCmd, JoinInfo, MatchPhase, RoomInfo, RoomOptions, ServerMsg } from './types';
+import { xmasActive } from './xmas';
 
 /** Longest input queue kept per client (older commands are dropped). */
 const MAX_QUEUE = 12;
@@ -279,6 +280,7 @@ export class RoomCore implements IRoomCore {
       fragLimit: this.opts.fragLimit,
       seed: simSeed,
       mapPool: MAP_IDS.slice(),
+      xmas: xmasActive(), // asked again on every map rotation
     });
     this.bots = new BotManager(this.sim, this.opts.botLevel, hash32(simSeed, 6, 7));
     this.phase = this.sim.matchNet().phase;

@@ -10,7 +10,7 @@ import { CLASSES } from '../../../shared/defs';
 import { levelFromXp } from '../../../shared/progression';
 import { isTouch } from '../../platform';
 
-export type ScreenId = 'main' | 'play' | 'online' | 'cats' | 'progress' | 'leaderboard' | 'settings' | 'howto';
+export type ScreenId = 'main' | 'play' | 'online' | 'cats' | 'progress' | 'leaderboard' | 'settings' | 'howto' | 'xmas';
 
 export interface ScreenCtx {
   deps: MenuDeps;

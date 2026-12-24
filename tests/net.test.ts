@@ -17,6 +17,9 @@ import { encodeClient, encodeServer, parseClient, parseServer, publicProfileId }
 import { RoomCore } from '../src/shared/room';
 import { BTN } from '../src/shared/types';
 import type { ClientMsg, GameEvent, InputCmd, JoinInfo, LeaderboardEntry, MatchResult, RoomOptions, ServerMsg, Snapshot } from '../src/shared/types';
+import { forceXmas } from '../src/shared/xmas';
+
+forceXmas(false); // the same results on every day of the year
 
 const join = (name: string, profileId: string): JoinInfo => ({ name, profileId, classId: 'psotka', cosmetics: { hat: 'none', skin: 'default', title: '' }, level: 3 });
 

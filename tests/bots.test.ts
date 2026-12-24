@@ -8,6 +8,9 @@ import { stubArena } from '../src/shared/maps/kit';
 import { GameSim } from '../src/shared/sim';
 import { KF } from '../src/shared/types';
 import type { BotLevel, MapDef } from '../src/shared/types';
+import { forceXmas } from '../src/shared/xmas';
+
+forceXmas(false); // the same results on every day of the year
 
 interface Group {
   level: BotLevel;

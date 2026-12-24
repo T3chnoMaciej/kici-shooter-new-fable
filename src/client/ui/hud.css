@@ -2308,6 +2308,254 @@
   color: var(--ink);
 }
 
+/* ----------------------------------------------- Christmas event (shared/xmas.ts) */
+.kh-xsnow {
+  display: none;
+}
+.kh.is-xmas .kh-xsnow {
+  position: absolute;
+  display: block;
+  left: calc(var(--u) * -9);
+  top: calc(var(--u) * -17);
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 28);
+}
+/* the snow lies where the label was */
+.kh.is-xmas .kh-hp-label {
+  padding-left: calc(var(--u) * 84);
+}
+.kh-mi-star {
+  position: absolute;
+  right: calc(100% + var(--u) * 12);
+  top: 50%;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: calc(var(--u) * 5);
+  padding: calc(var(--u) * 3) calc(var(--u) * 10) calc(var(--u) * 3) calc(var(--u) * 5);
+  background: var(--paper);
+  border: var(--ol-sm);
+  border-radius: calc(var(--u) * 12);
+  box-shadow: var(--sh-sm);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-50%) rotate(2deg);
+}
+.kh-mi-star .kh-ico {
+  grid-row: 1 / 3;
+  width: calc(var(--u) * 26);
+  height: calc(var(--u) * 26);
+}
+.kh-mi-star-lab {
+  font-size: calc(var(--u) * 11);
+  color: var(--ink-soft);
+}
+.kh-mi-star b {
+  font-size: calc(var(--u) * 17);
+}
+.kh-mi-star.is-soon {
+  background: #ffe88f;
+}
+.kh-star {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 96);
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.kh-star-card {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 6) calc(var(--u) * 24) calc(var(--u) * 9) calc(var(--u) * 74);
+  background: #2f4a86;
+  border: var(--ol);
+  border-radius: var(--r);
+  box-shadow: var(--sh);
+  color: #fff;
+  white-space: nowrap;
+}
+.kh-star-card b {
+  font: 400 calc(var(--u) * 34) / 1.2 var(--font-impact);
+  letter-spacing: 0.04em;
+  color: var(--yellow);
+  text-shadow: var(--ts);
+}
+.kh-star-card span {
+  font: 400 calc(var(--u) * 18) / 1.2 var(--font-book);
+}
+.kh-star-ico {
+  position: absolute;
+  left: calc(var(--u) * -130);
+  top: calc(var(--u) * -22);
+  width: calc(var(--u) * 216);
+  height: calc(var(--u) * 110);
+  transform-origin: 69% 54%;
+}
+.kh-end-left.is-xmas > :is(.kh-end-h, .kh-podium, .kh-end-dance) {
+  display: none;
+}
+.kh-xm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  transform-origin: 100% 50%;
+}
+.kh-xm-garland {
+  width: 100%;
+  height: calc(var(--u) * 30);
+  margin-top: calc(var(--u) * -14);
+}
+.kh-xm-h {
+  font: 400 calc(var(--u) * 32) / 1.1 var(--font-book);
+  text-align: center;
+  color: #c22f2b;
+}
+.kh-xm-sub {
+  margin-bottom: calc(var(--u) * 5);
+  font: 400 calc(var(--u) * 16) / 1.2 var(--font-book);
+  text-align: center;
+  color: var(--ink-soft);
+}
+.kh-xm-lines {
+  font: 400 calc(var(--u) * 17) / 1.22 var(--font-book);
+}
+.kh-xm-line {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 6);
+}
+.kh-xm-line i {
+  flex: 1;
+  border-bottom: calc(var(--u) * 2) dotted rgba(90, 80, 102, 0.5);
+}
+.kh-xm-line b {
+  font: 800 calc(var(--u) * 15) / 1 var(--font-display);
+}
+.kh-xm-total {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 6);
+  margin-top: calc(var(--u) * 5);
+  padding-top: calc(var(--u) * 3);
+  border-top: var(--ol-sm);
+  font-variant-numeric: tabular-nums;
+}
+.kh-xm-total .kh-ico {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+}
+.kh-xm-total b {
+  font-size: calc(var(--u) * 30);
+  font-weight: 800;
+  line-height: 1;
+  color: #c22f2b;
+}
+.kh-xm-total > :last-child {
+  margin-left: auto;
+  font-size: calc(var(--u) * 16);
+}
+.kh-xm-next {
+  margin-top: calc(var(--u) * 5);
+  font: 400 calc(var(--u) * 15) / 1.25 var(--font-book);
+}
+.kh-xm-bar {
+  height: calc(var(--u) * 13);
+  border: var(--ol-sm);
+  border-radius: 99px;
+  background: var(--paper-shade);
+  overflow: hidden;
+}
+.kh-xm-bar i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(115deg, #e8413c 0 calc(var(--u) * 9), #fffaf0 calc(var(--u) * 9) calc(var(--u) * 18));
+  transform: translateX(calc((var(--fill, 0) - 1) * 100%));
+}
+.kh-xm-dishes {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 7);
+  min-height: 0;
+}
+.kh-xm-dish {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 5) calc(var(--u) * 8) calc(var(--u) * 6) calc(var(--u) * 12);
+  background: #e6f5dc;
+  border: var(--ol-sm);
+  border-radius: calc(var(--u) * 12);
+  box-shadow: var(--sh-sm);
+  opacity: 0;
+  transform: scale(0.4) rotate(5deg);
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s;
+}
+.kh-xm-dish:nth-child(even) {
+  background: #ffe3e0;
+}
+.kh-xm-dish.is-on {
+  opacity: 1;
+  transform: rotate(-0.6deg);
+}
+.kh-xm-dish-txt {
+  flex: 1;
+  min-width: 0;
+}
+.kh-xm-dish small {
+  display: block;
+  font-size: calc(var(--u) * 11);
+  line-height: 1.1;
+  color: var(--ink-soft);
+}
+.kh-xm-dish-txt b {
+  display: block;
+  font-size: calc(var(--u) * 19);
+  line-height: 1.1;
+}
+.kh-xm-dish-txt span {
+  font: 400 calc(var(--u) * 15) / 1.15 var(--font-book);
+}
+.kh-xm-prize {
+  max-width: 44%;
+  padding: calc(var(--u) * 3) calc(var(--u) * 10) calc(var(--u) * 4);
+  background: var(--yellow);
+  border: var(--ol-sm);
+  border-radius: calc(var(--u) * 9);
+  text-align: center;
+  transform: rotate(2deg);
+}
+.kh-xm-prize b {
+  font-size: calc(var(--u) * 15);
+  line-height: 1.1;
+}
+.kh-xm-dish em {
+  position: absolute;
+  right: calc(var(--u) * -8);
+  top: calc(var(--u) * -10);
+  padding: 0 calc(var(--u) * 7);
+  background: var(--red);
+  border: var(--ol-sm);
+  border-radius: 99px;
+  color: #fff;
+  font-style: normal;
+  font-size: calc(var(--u) * 14);
+}
+.kh-xm.is-many .kh-xm-sub {
+  display: none;
+}
+.kh-xm.is-many .kh-xm-dishes {
+  gap: calc(var(--u) * 5);
+}
+.kh-xm.is-many .kh-xm-dish {
+  padding-block: calc(var(--u) * 2) calc(var(--u) * 3);
+}
+
 /* -------------------------------------------------------------------- vote */
 .kh-vote {
   position: absolute;

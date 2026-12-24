@@ -109,6 +109,28 @@ export const SFX: Record<SfxId, Recipe> = {
     tone(k, o, t + 0.08, { f: 990, dur: 0.12, vol: 0.4 });
   }),
   ui_chat: R(0.2, 0.07, (k, o, t) => bell(k, o, t, 880, 0.16, 0.4, 2, 0.6)),
+  // ---- Christmas event ----------------------------------------------------------------------
+  xmas_star: R(2.7, 0.15, (k, o, t) => {
+    const w = wet(k, o, 'room', 0.45);
+    // the star climbs up: two celesta runs, the second one chasing the first
+    bells(k, w, t, [C5, E5, G5, A5, C6, D6, E6, G6, A5 * 2, C7, D6 * 2, E6 * 2], 0.085, 0.75, 0.24, 2, 0.9);
+    bells(k, w, t + 0.3, [G5, C6, D6, G6, C7, E6 * 2, G6 * 2], 0.1, 0.5, 0.1, 3.5, 0.8);
+    bells(k, w, t + 1.02, [C6, E6, G6, C7], 0.012, 1.1, 0.2, 3.5, 0.9);
+    burst(k, w, t + 0.2, { dur: 1.3, vol: 0.07, type: 'highpass', f: [[0, 5000], [1.2, 9000]], a: 0.7 });
+    // sleigh bells trot away
+    for (let i = 0; i < 6; i++) burst(k, w, t + 1.05 + i * 0.13, { dur: 0.1, vol: (i & 1 ? 0.12 : 0.22) * (1 - i * 0.1), f: 7600, q: 2.5 });
+    // and the star turns out to be a kitten
+    vox(k, w, t + 1.86, {
+      dur: 0.42, vol: 0.5, f0: [[0, 620], [0.1, 900], [0.42, 560]], f1: [[0, 420], [0.12, 1050], [0.42, 480]], f2: [[0, 2300], [0.12, 1700], [0.42, 1100]],
+      env: [[0, 0], [0.05, 0.8], [0.2, 1], [0.42, 0]],
+    });
+    bell(k, w, t + 2.26, C7, 0.35, 0.16, 3.5, 0.7);
+  }, { ch: 2, gap: 1, prio: 2 }),
+  xmas_bombka: R(0.26, 0.09, (k, o, t) => {
+    bell(k, o, t, E6 * 2, 0.2, 0.35, 2.76, 0.7, 0.001);
+    bell(k, o, t + 0.018, 3729, 0.13, 0.2, 1.41, 0.5, 0.001);
+    click(k, o, t, 0.12, 6500);
+  }, { gap: 0.045, vary: 0.05 }),
   ui_countdown: R(0.2, 0.11, (k, o, t) => tone(k, o, t, { f: 660, dur: 0.15, vol: 0.5, hold: 0.06 })),
   ui_go: R(0.7, 0.14, (k, o, t) => {
     tone(k, o, t, { f: 1320, dur: 0.45, vol: 0.4, hold: 0.15 });

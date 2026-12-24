@@ -1140,7 +1140,7 @@ class Cat implements ICatModel {
       hat.rotation.y += dt * (9 + 14 * m);
       hat.position.set(hl.x, hl.y, hl.z);
     } else {
-      hat.rotation.y = 0;
+      hat.rotation.y = this.cos.hat === 'star' ? Math.sin(t * 1.3) * 0.4 : 0;
       hat.position.set(hl.x, hl.y + Math.sin(t * 2.4) * 0.018, hl.z);
     }
 

@@ -253,6 +253,35 @@ export const ICON_HEAD = svg('<circle cx="24" cy="24" r="16" fill="#fffaf0"/><ci
 export const ICON_BACK = svg('<path d="M10 6l24 4-3 34-24-4z" fill="#fffaf0"/><path d="M30 14l8 10-8 10" stroke="#e8413c" stroke-width="3.400"/><path d="M38 24H18" stroke="#e8413c" stroke-width="3.400"/>');
 export const ICON_CROWN = svg('<path d="M5 38l-2-24 12 10 9-18 9 18 12-10-2 24z" fill="#ffd23f"/><path d="M5 38h38" /><circle cx="24" cy="29" r="3" fill="#e8413c" stroke-width="1.800"/>');
 
+// Christmas event
+const STAR = '<path d="M24 3l6.200 13.400 14.800 1.800-10.900 10.100 2.900 14.600L24 35.700l-13 7.200 2.900-14.600L3 18.200l14.800-1.800z" fill="#ffd23f"/>';
+/** The First Star: it has a face, whiskers and a comet tail, like on grandma's cards. */
+export const ICON_FIRST_STAR = svg(
+  '<path d="M54 16Q34 2 4 4q14 5 20 10-12-1-22 3 18 1 28 8-10 1-16 6 20-3 34 4z" fill="#fff0a8" stroke-width="2.400"/>' +
+    '<g transform="translate(44 0) scale(1.12)">' + STAR +
+    '<path d="M18.500 23v2.500M29.500 23v2.500" stroke-width="3.400"/><path d="M21 29q1.500 2 3 0q1.500 2 3 0" stroke-width="2"/>' +
+    '<path d="M14 27l-6 1M14 30l-5 3M34 27l6 1M34 30l5 3" stroke-width="1.500"/><circle cx="15.500" cy="27.500" r="1.800" fill="#ff9cc8" stroke="none"/><circle cx="32.500" cy="27.500" r="1.800" fill="#ff9cc8" stroke="none"/></g>',
+  '0 0 102 52',
+  2.8,
+);
+export const ICON_BOMBKA = svg('<path d="M20 5q4-4 8 0" /><rect x="19" y="7" width="10" height="7" rx="2" fill="#ffd23f"/><circle cx="24" cy="29" r="15.500" fill="#e8413c"/><path d="M9 26q7.500 6 15 0t15 0" stroke="#fffaf0" stroke-width="3"/><path d="M15 21q2-4 6-5" stroke="#ffb3b0" stroke-width="2.600"/>');
+/** Snow lying on the top edge of the HP card, with a sprig of holly. */
+export const SNOW_CAP = svg(
+  '<path d="M4 15Q3 6 12 7q4-7 13-3 8-5 16 0 9-4 16 1 10-3 14 3 8 0 8 5 0 6-6 4-4 6-9 1-7 5-12-1-4 8-9 1-6 4-10-1-5 6-11 0-6 6-11 0-6 3-7-2z" fill="#fff" stroke-width="2"/>' +
+    '<path d="M17 13Q8 15 5 7q8-4 12 6zM19 13q10 1 12-8-9-3-12 8z" fill="#59c46b" stroke-width="1.800"/><circle cx="16" cy="14.500" r="2.600" fill="#e8413c" stroke-width="1.500"/><circle cx="20.500" cy="14.500" r="2.600" fill="#e8413c" stroke-width="1.500"/>',
+  '0 0 84 24',
+  2,
+);
+/** Dad's lights: one of them never works. */
+export const GARLAND = svg(
+  '<path d="M2 5q34 14 68 3t68 3 68-3 68 3 68-3 62 0" stroke-width="2"/>' +
+    ['#e8413c', '#ffd23f', '#59c46b', '#4c8fe6', '#ff7eb6', '#d9d4c8', '#ffd23f', '#e8413c', '#59c46b', '#ff8a3c']
+      .map((c, i) => `<path d="M${20 + i * 40} ${i & 1 ? 9 : 11}q-6 9 0 13 6-4 0-13z" fill="${c}" stroke-width="1.800"/>`)
+      .join(''),
+  '0 -7 406 35',
+  2,
+);
+
 /** Kill confirmation: a little star burst (no skulls in a toddler book). */
 export const ICON_BURST = svg(
   '<path d="M24 2l4 12 10-8-4 12 12 2-10 7 8 9-12-1 1 12-9-8-9 8 1-12-12 1 8-9-10-7 12-2-4-12 10 8z" fill="#ffd23f"/>',

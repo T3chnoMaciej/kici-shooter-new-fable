@@ -3,6 +3,7 @@
  * The account server simply stores the last copy it was sent, so every device first reads that copy and
  * adds only what the kitty earned HERE since the last common version. Nobody's XP gets lost.
  */
+import { claimedXp, serveDishes } from '../../shared/xmas';
 import type { Profile } from '../store';
 
 type Reply = { name: string; profile: unknown } | null;
@@ -39,6 +40,15 @@ function addUp<T extends object>(mine: T, base: T, theirs: Partial<T>): T {
   return out as T;
 }
 
+/** Christmas event: rewards from both sides are kept, bombki of one season add up and never shrink, a newer season wins. */
+function joinEvent(out: Profile, mine: Profile, theirs: Partial<Profile>, base?: Profile): void {
+  const m = mine.xmas;
+  const x = theirs.xmas;
+  if (x && x.season === m.season) out.xmas = { season: m.season, bombki: Math.max(m.bombki, num(x.bombki) + (base?.xmas?.season === m.season ? Math.max(0, m.bombki - base.xmas.bombki) : 0)) };
+  else out.xmas = x && x.season > m.season ? { season: x.season, bombki: num(x.bombki) } : m;
+  out.extras = [...new Set([...mine.extras, ...(Array.isArray(theirs.extras) ? theirs.extras : [])])];
+}
+
 /** Three-way merge: numbers add up, everything else is taken from the side that changed it (this device wins a tie). */
 export function mergeProfile(mine: Profile, base: Profile, theirs: Partial<Profile>): Profile {
   const out = { ...mine } as Record<string, unknown>;
@@ -46,6 +56,9 @@ export function mergeProfile(mine: Profile, base: Profile, theirs: Partial<Profi
   const p = out as unknown as Profile;
   p.xp = num(theirs.xp) + Math.max(0, mine.xp - base.xp);
   p.stats = addUp(mine.stats, base.stats, theirs.stats ?? {});
+  joinEvent(p, mine, theirs, base);
+  // the same XP dish eaten on both devices is still one dish
+  for (const k of mine.extras) if (theirs.extras?.includes(k) && !base.extras?.includes(k)) p.xp -= claimedXp(k);
   p.classKills = addUp(mine.classKills, base.classKills, theirs.classKills ?? {});
   return p;
 }
@@ -80,12 +93,19 @@ export function createProfileSync(d: SyncDeps): () => Promise<void> {
     if (theirs && typeof theirs.xp === 'number') {
       if (mem.sent && theirs.xp === mem.sent.xp && same(theirs.stats, mem.sent.stats)) mem.base = mem.sent;
       if (mem.base) Object.assign(mine, mergeProfile(mine, mem.base, theirs));
-      else if (theirs.xp >= mine.xp) Object.assign(mine, theirs, { stats: { ...mine.stats, ...(theirs.stats ?? {}) }, cosmetics: { ...mine.cosmetics, ...(theirs.cosmetics ?? {}) } });
+      else {
+        const ev = { ...mine };
+        joinEvent(ev, mine, theirs);
+        if (theirs.xp >= mine.xp) Object.assign(mine, theirs, { stats: { ...mine.stats, ...(theirs.stats ?? {}) }, cosmetics: { ...mine.cosmetics, ...(theirs.cosmetics ?? {}) } });
+        mine.xmas = ev.xmas;
+        mine.extras = ev.extras;
+      }
     }
+    serveDishes(mine); // bombki from two devices may add up to another dish
     mine.name = r.name; // the account owns the nick
     if (JSON.stringify(mine) !== before) d.changed();
     const copy = structuredClone(mine);
-    if (theirs && same(copy, { ...copy, ...theirs })) {
+    if (theirs && same(copy, { ...copy, xmas: null, extras: null, ...theirs })) {
       store({ account: r.name, base: copy, sent: null });
       return;
     }

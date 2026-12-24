@@ -58,6 +58,8 @@ registerStrings({
   's.q.high.h': { pl: 'wszystko, co mamy', en: 'everything we have' },
   's.scale': { pl: 'Skala renderowania', en: 'Render scale' },
   's.scale.h': { pl: 'Mniej pikseli, więcej klatek.', en: 'Fewer pixels, more frames.' },
+  's.aimstick': { pl: 'Prawy drążek', en: 'Right stick' },
+  's.aimstick.h': { pl: 'Włączony: trzymasz i kotek się kręci, jak na padzie. Wyłączony: przesuwasz palcem.', en: 'On: hold it and kitty keeps turning, like on a gamepad. Off: swipe to look.' },
   's.shadows': { pl: 'Cienie', en: 'Shadows' },
   's.shadows.h': { pl: 'Działają od jakości średniej.', en: 'Work from medium quality up.' },
   's.outlines': { pl: 'Kontury jak w książeczce', en: 'Storybook outlines' },
@@ -81,7 +83,7 @@ registerStrings({
 });
 
 type NumKey = 'sensitivity' | 'zoomSensitivity' | 'fov' | 'renderScale' | 'master' | 'sfx' | 'music' | 'voice' | 'chaos';
-type BoolKey = 'invertY' | 'shadows' | 'outlines' | 'showFps' | 'thirdPerson' | 'viewBob';
+type BoolKey = 'invertY' | 'aimStick' | 'shadows' | 'outlines' | 'showFps' | 'thirdPerson' | 'viewBob';
 type TabId = 'game' | 'controls' | 'gfx' | 'audio' | 'cross';
 
 const XH_COLORS = ['#ffffff', '#ffd23f', '#59c46b', '#3fc1c0', '#ff7eb6', '#e8413c', '#ff8a3c', '#b388ff'];
@@ -223,7 +225,10 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
       row(zoom, t('s.zoom.h'), num('zoomSensitivity', zoom, 0.2, 2, 0.05, (v) => v.toFixed(2) + 'x')),
       row(t('s.invert'), t('s.invert.h'), flag('invertY', t('s.invert'))),
     );
-    if (isTouch) return; // no keys on a phone
+    if (isTouch) {
+      add(panel, row(t('s.aimstick'), t('s.aimstick.h'), flag('aimStick', t('s.aimstick'))));
+      return; // no keys on a phone
+    }
     const binds = h('div', { class: 'ksm-binds-wrap' });
     paintKeys = (): void => {
       clear(binds);

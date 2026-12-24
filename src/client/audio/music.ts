@@ -7,10 +7,13 @@
  *            with three intensity layers (music box -> bass + drums -> phonk cowbell, 808, air horns),
  *   victory  a short brass fanfare that resolves, then a slower, calmer lullaby loop.
  *
+ * During the Christmas event every track also gets sleigh bells and an original celesta counter-melody.
+ *
  * The player is a step sequencer (16 steps per bar) with look-ahead scheduling on the
  * context clock. It only needs a BaseAudioContext, so the self test renders it offline.
  */
 import type { MapTheme } from '../../shared/types';
+import { xmasActive } from '../../shared/xmas';
 import { amp, bell, bq, burst, drive, gn, makeKit, mtof, osc, perc, prng, tone, verb, type Kit } from './kit';
 import { horn } from './sfx';
 
@@ -41,6 +44,36 @@ MOTIF.forEach((bar, b) => bar.forEach(([p, m, l]) => {
   MEL[b * 16 + p] = [m, l];
   for (let i = 0; i < l; i++) CUR[b * 16 + p + i] = m;
 }));
+
+/** Christmas counter-melody (celesta, our own tune): moves while the motif rests. Same format as MOTIF. */
+const CAROL_MENU: [number, number, number][][] = [
+  [[0, 84, 6], [6, 86, 2], [8, 88, 8]],
+  [[0, 88, 6], [6, 86, 2], [8, 84, 8]],
+  [[0, 81, 6], [6, 83, 2], [8, 84, 8]],
+  [[0, 86, 8], [8, 83, 4], [12, 79, 4]],
+  [[0, 88, 6], [6, 86, 2], [8, 84, 4], [12, 79, 4]],
+  [[0, 84, 6], [6, 83, 2], [8, 81, 8]],
+  [[0, 86, 6], [6, 84, 2], [8, 81, 4], [12, 77, 4]],
+  [[0, 79, 4], [4, 86, 4], [8, 88, 8]],
+];
+/** The same tune bent to the minor battle chords. */
+const CAROL_BATTLE: [number, number, number][][] = [
+  [[0, 84, 6], [6, 86, 2], [8, 88, 8]],
+  [[0, 84, 6], [6, 83, 2], [8, 81, 8]],
+  [[0, 81, 6], [6, 83, 2], [8, 86, 8]],
+  [[0, 86, 8], [8, 83, 4], [12, 79, 4]],
+  [[0, 88, 6], [6, 86, 2], [8, 84, 4], [12, 81, 4]],
+  [[0, 84, 6], [6, 83, 2], [8, 81, 8]],
+  [[0, 86, 6], [6, 84, 2], [8, 81, 4], [12, 77, 4]],
+  [[0, 83, 4], [4, 86, 4], [8, 88, 8]],
+];
+const perStep = (bars: [number, number, number][][]): ([number, number] | undefined)[] => {
+  const out: ([number, number] | undefined)[] = new Array(128);
+  bars.forEach((bar, b) => bar.forEach(([p, m, l]) => (out[b * 16 + p] = [m, l])));
+  return out;
+};
+const CAR_MENU = perStep(CAROL_MENU);
+const CAR_BATTLE = perStep(CAROL_BATTLE);
 
 /** Chord: [root in semitones above C, third (3 = minor, 4 = major)]. */
 type Chord = readonly [number, number];
@@ -112,6 +145,12 @@ function cowbell(k: Kit, o: AudioNode, t: number, f: number, vol: number): void 
   const b = bq(k, g, 'bandpass', t, f * 1.5, 1.2);
   osc(k, b, 'square', t, 0.2, f);
   osc(k, b, 'square', t, 0.2, f * 1.504);
+}
+
+/** Sleigh bells: a shaken handful of tiny jingles. */
+function sleigh(k: Kit, o: AudioNode, t: number, vol: number): void {
+  burst(k, o, t, { dur: 0.09, vol, f: 8200, q: 2.2, a: 0.003 });
+  burst(k, o, t + 0.022, { dur: 0.13, vol: vol * 0.7, f: 6300, q: 3, a: 0.003 });
 }
 
 /** Chord / pad / stab: several oscillators through one filter and envelope. */
@@ -202,6 +241,34 @@ function lullabyStep(k: Kit, L: Layers, s: number, t: number, sd: number, wink: 
   }
   // The wink: a tiny toy air horn goes "toot toot" under the last note of every second page.
   if (wink && (loop & 1) && bar === 7 && (pos === 12 || pos === 14)) horn(k, L.box, t, mtof(67), 0.11, 0.035);
+}
+
+/** Christmas layer over the lullaby: clearly festive. */
+function xmasMenuStep(k: Kit, L: Layers, s: number, t: number, sd: number): void {
+  const pos = s & 15;
+  if ((pos & 1) === 0) sleigh(k, L.base, t, (pos & 3) === 0 ? 0.26 : 0.09);
+  if (pos === 15) sleigh(k, L.base, t, 0.06);
+  const c = CAR_MENU[s & 127];
+  if (c) {
+    const d = 0.8 + c[1] * sd;
+    bell(k, L.box, t, mtof(c[0]), d, 0.12, 2, 0.9);
+    // the second half is sung an octave lower as well
+    if ((s & 127) >= 64) bell(k, L.box, t + 0.01, mtof(c[0] - 12), d, 0.05, 2, 0.6);
+  }
+  // a church tower far away in the snow
+  if ((s & 63) === 0) bell(k, L.box, t, mtof(60), 2.6, 0.1, 2.76, 1.1);
+}
+
+/** Christmas layer in battle: quiet, and it hands over to the drums when the chaos starts. */
+function xmasBattleStep(k: Kit, L: Layers, mood: MoodId, s: number, t0: number, sd: number): void {
+  const c = MOODS[mood];
+  const pos = s & 15;
+  const t = t0 + (pos & 1 ? c.swing * sd : 0);
+  if ((pos & 3) === 0) sleigh(k, L.base, t, 0.09);
+  if (L.midOn && (pos & 3) === 2) sleigh(k, L.mid, t, 0.06);
+  const m = CAR_BATTLE[s & 127];
+  // every second page only, so the motif keeps the stage
+  if (m && (s >> 7) % 2 === 0) bell(k, L.box, t, mtof(m[0] + c.key), 0.5 + m[1] * sd, 0.06, 2, 0.8);
 }
 
 /** Victory fanfare: [step, length, melody, harmony]. Ends on 6 - 7 - 1. */
@@ -461,10 +528,14 @@ export class MusicPlayer {
     tail.connect(this.out);
     // In battle the innocent layer is pushed up a little so the calm state is not drowned by gunfire.
     const L = makeLayers(k, gain, id === 'battle' ? (mood === 'space' ? 0.7 : 0.35) : 0.5, id === 'battle' ? 1.25 : 1);
+    const xmas = xmasActive();
     const base = { id, gain, tail, L, step: 0, nextT: at, srcs, applied: -1 };
     if (id === 'menu') {
       const sd = 60 / MENU_BPM / 4;
-      return { ...base, sd: () => sd, fn: (s, t, d) => lullabyStep(k, L, s, t, d, true) };
+      return { ...base, sd: () => sd, fn: (s, t, d) => {
+        lullabyStep(k, L, s, t, d, true);
+        if (xmas) xmasMenuStep(k, L, s, t, d);
+      } };
     }
     if (id === 'victory') {
       const calm = 60 / CALM_BPM / 4;
@@ -476,7 +547,10 @@ export class MusicPlayer {
     }
     const sd = 60 / MOODS[mood].bpm / 4;
     const rnd = prng(67);
-    return { ...base, sd: () => sd, fn: (s, t, d) => battleStep(k, L, mood, s, t, d, rnd) };
+    return { ...base, sd: () => sd, fn: (s, t, d) => {
+      battleStep(k, L, mood, s, t, d, rnd);
+      if (xmas) xmasBattleStep(k, L, mood, s, t, d);
+    } };
   }
 }
 

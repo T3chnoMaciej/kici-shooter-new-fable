@@ -1,15 +1,23 @@
 /** Kici-Shooter 67 HUD - match info (top centre), the warmup page with the 3-2-1 countdown and the FPS / ping counter. */
-import type { HudFrame } from '../../contracts';
+import type { HudFrame, WorldView } from '../../contracts';
 import type { RosterEntry } from '../../../shared/types';
+import { STAR_EVERY_S, STAR_FIRST_S, xmasActive } from '../../../shared/xmas';
 import { t, tr } from '../../i18n';
 import { add, anim, fmtTime, h, ico, type HudCtx } from './dom';
-import { ICON_CLOCK, ICON_CROWN } from './icons';
+import { ICON_CLOCK, ICON_CROWN, ICON_STAR } from './icons';
+
+/** The sim keeps the last seconds star-free (STAR_QUIET_TICKS in shared/sim.ts). */
+const STAR_QUIET_S = 15;
+/** Clock value of a star, or 0 when it would be too late for it. */
+const starClock = (at: number): number => (at > STAR_QUIET_S ? at : 0);
 
 export interface MatchInfo {
   el: HTMLElement;
   warm: HTMLElement;
   perf: HTMLElement;
   update(dt: number, frame: HudFrame): void;
+  /** The first star just came out (Christmas event): the next one is STAR_EVERY_S away. */
+  star(view: WorldView): void;
   relabel(): void;
   reset(): void;
 }
@@ -24,6 +32,12 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
   const clock = h('div', 'kh-mi-clock');
   const clockTxt = h('span', 'kh-mi-time', '6:07');
   add(clock, ico(ICON_CLOCK, 'kh-mi-clock-ico'), clockTxt);
+  // Christmas event: when does the next star come out? Hangs left of the clock.
+  const starChip = h('div', 'kh-mi-star kh-off');
+  const starLab = h('span', 'kh-mi-star-lab');
+  const starTime = h('b');
+  add(starChip, ico(ICON_STAR), starLab, starTime);
+  clock.appendChild(starChip);
   const leadBox = h('div', 'kh-mi-side kh-mi-lead');
   const leadName = h('span', 'kh-mi-lead-name');
   const leadK = h('b', 'kh-mi-lead-k');
@@ -59,9 +73,38 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
   let perfOn: boolean | null = null;
   let lastPerf = '';
   let langRev = -1;
+  /** Match clock value at which the next star comes out; 0 = unknown or none left, -1 = plan it on the first live frame. */
+  let starAt = -1;
+  let starOn = false;
+  let warmAt = 0;
+
+  function star(view: WorldView): void {
+    starAt = starClock(view.match.timeLeft - STAR_EVERY_S);
+    lastSec = -1;
+  }
+
+  /** Called when the live phase starts on our screen. The match length is only known if we saw its first second. */
+  function planStar(view: WorldView): void {
+    const fresh = !view.online || (warmAt > 0 && performance.now() - warmAt < 1000);
+    starAt = fresh && xmasActive() ? starClock(Math.round(view.match.timeLeft) - STAR_FIRST_S) : 0;
+  }
+
+  function updateStar(timeLeft: number): void {
+    const left = starAt > 0 ? Math.ceil(timeLeft - starAt) : 0;
+    if (left < -3) starAt = 0; // no star came: this server does not celebrate
+    const on = left > 0;
+    if (on !== starOn) {
+      starOn = on;
+      starChip.classList.toggle('kh-off', !on);
+    }
+    if (!on) return;
+    starTime.textContent = fmtTime(left);
+    starChip.classList.toggle('is-soon', left <= 10);
+  }
 
   function relabel(): void {
     rankLab.textContent = t('hud.rank');
+    starLab.textContent = t('hud.xmas.star.in');
     lastLeadId = -2;
     lastLimit = -1;
     warmRev = -1;
@@ -75,6 +118,8 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
     lastSec = -1;
     lastWarmN = -1;
     acc = 1;
+    starAt = -1;
+    warmAt = 0;
   }
 
   function update(dt: number, frame: HudFrame): void {
@@ -117,6 +162,8 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
     const sec = Math.max(0, Math.ceil(m.timeLeft));
 
     if (phase === 'warmup') {
+      warmAt = performance.now();
+      starAt = -1;
       if (view.map.id !== warmMap || warmRev !== ctx.langRev) {
         warmMap = view.map.id;
         warmRev = ctx.langRev;
@@ -137,8 +184,10 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
     }
     if (phase !== 'live') return;
 
+    if (starAt < 0 && m.timeLeft > 0) planStar(view);
     if (sec !== lastSec) {
       lastSec = sec;
+      updateStar(m.timeLeft);
       clockTxt.textContent = fmtTime(sec);
       const low = sec <= 10;
       if (low !== lastLow) {
@@ -194,5 +243,5 @@ export function createMatchInfo(ctx: HudCtx): MatchInfo {
     }
   }
 
-  return { el, warm, perf, update, relabel, reset };
+  return { el, warm, perf, update, star, relabel, reset };
 }

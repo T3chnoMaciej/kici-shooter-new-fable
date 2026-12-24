@@ -116,33 +116,51 @@ html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
   position: absolute;
 }
 .kt-fire {
-  right: calc(var(--er) + 42px);
-  bottom: calc(var(--eb) + 62px);
-  width: 86px;
-  height: 86px;
+  right: calc(var(--er) + 20px);
+  bottom: calc(var(--eb) + 54px);
+  width: 106px;
+  height: 106px;
   background: rgba(232, 65, 60, 0.88);
 }
+/* the trigger forgives: the target is bigger than the drawing, towards the empty side most of all */
+.kt-fire::after {
+  content: '';
+  position: absolute;
+  inset: -12px -20px -4px -26px;
+  border-radius: 50px;
+}
+.kt-pad .kt-fire2 {
+  left: var(--el);
+  right: auto;
+  bottom: calc(var(--eb) + 148px);
+  width: 66px;
+  height: 66px;
+  opacity: 0.85;
+}
+.kt-fire2::after {
+  inset: -8px;
+}
 .kt-jump {
-  right: var(--er);
-  bottom: calc(var(--eb) + 156px);
-  width: 62px;
-  height: 62px;
+  right: calc(var(--er) - 6px);
+  bottom: calc(var(--eb) + 176px);
+  width: 58px;
+  height: 58px;
 }
 .kt-crouch {
-  right: var(--er);
-  bottom: var(--eb);
-  width: 54px;
-  height: 54px;
+  right: calc(var(--er) - 6px);
+  bottom: calc(var(--eb) - 6px);
+  width: 48px;
+  height: 48px;
 }
 .kt-reload {
-  right: calc(var(--er) + 88px);
-  bottom: calc(var(--eb) - 2px);
-  width: 50px;
-  height: 50px;
+  right: calc(var(--er) + 58px);
+  bottom: calc(var(--eb) - 8px);
+  width: 48px;
+  height: 48px;
 }
 .kt-pad .kt-alt {
-  right: calc(var(--er) + 78px);
-  bottom: calc(var(--eb) + 160px);
+  right: calc(var(--er) + 66px);
+  bottom: calc(var(--eb) + 178px);
   width: 56px;
   height: 56px;
   display: none;
@@ -150,10 +168,38 @@ html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
 .kt-pad .kt-alt.is-shown {
   display: flex;
 }
+/* thumb mark of the aiming area (nothing else lives there) */
+.kt-aim {
+  position: absolute;
+  left: calc(100% - var(--er) - 218px);
+  top: calc(100% - var(--eb) - 124px);
+  width: 104px;
+  height: 104px;
+  margin: -52px;
+  border: 2.5px dashed rgba(42, 34, 51, 0.4);
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.14);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.kt-aim.is-held {
+  opacity: 0.9;
+}
+.kt-aim-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin: -19px;
+  border: 2.5px solid rgba(42, 34, 51, 0.7);
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.6);
+}
 .kt-btn.is-on {
   background: var(--yellow);
 }
-.kh.is-dead :is(.kt-pad, .kt-stick, .kh-ab, .kh-slots, .kh-gun) {
+.kh.is-dead :is(.kt-pad, .kt-stick, .kt-aim, .kh-ab, .kh-slots, .kh-gun) {
   display: none;
 }
 
@@ -172,11 +218,14 @@ html.is-touch .kh-weap {
 html.is-touch .kh-weap-col {
   flex-direction: column-reverse;
   align-items: flex-end;
-  width: 226px;
-  gap: 5px;
+  width: 214px;
 }
+/* ammo sits above the milk, out of the aiming area */
 html.is-touch .kh-gun {
   --u: 0.62px;
+  position: fixed;
+  right: calc(50% + 10px);
+  bottom: calc(var(--eb) + 46px);
 }
 html.is-touch .kh-slots,
 html.is-touch .kh-slots.is-open {
@@ -189,22 +238,23 @@ html.is-touch .kh-slot {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
-  height: 42px;
+  height: 38px;
 }
 html.is-touch .kh-ab {
+  /* far from the aiming thumb, next to the left trigger */
   position: fixed;
-  right: calc(var(--er) + 136px);
-  bottom: calc(var(--eb) + 104px);
+  left: calc(var(--el) + 84px);
+  bottom: calc(var(--eb) + 134px);
   width: 62px;
   margin: 0;
 }
 html.is-touch .kh-ab-disc {
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
 }
 html.is-touch .kh-ab-ico {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
 }
 html.is-touch .kh-kf {
   right: var(--er);
@@ -227,6 +277,10 @@ html.is-touch .kh-chat {
 }
 html.is-touch .kh-chat-line {
   font-size: 12px;
+}
+/* the left trigger lives below: only the three newest lines */
+html.is-touch .kh-chat:not(.is-open) .kh-chat-line:nth-last-child(n + 4) {
+  display: none;
 }
 /* the keyboard takes the lower half of the screen */
 html.is-touch .kh-chat.is-open {
@@ -255,4 +309,33 @@ html.is-touch .kh[data-phase='warmup'] .kh-chat:not(.is-open) .kh-chat-log {
 }
 html.is-touch .kh-end {
   --u: 0.66px;
+}
+/* Christmas event: the button bar is left of the clock, so the star countdown squeezes in before the kill feed */
+html.is-touch .kh-mi-star {
+  left: calc(100% + 5px);
+  right: auto;
+  column-gap: 2px;
+  padding: 3px 5px 3px 3px;
+}
+html.is-touch .kh-mi-star-lab {
+  display: none;
+}
+html.is-touch .kh-mi-star .kh-ico {
+  grid-row: 1;
+  width: 19px;
+  height: 19px;
+}
+html.is-touch .kh.is-xmas .kh-kf {
+  width: 28.6vw;
+}
+/* old chat lines would lie on the baubles page of the result book */
+html.is-touch .kh.is-xmas[data-phase='end'] .kh-chat:not(.is-open) .kh-chat-log {
+  visibility: hidden;
+}
+html.is-touch .kh-ab-name {
+  display: none;
+}
+/* the star moment is short: it may cover the kill feed */
+html.is-touch .kh-star {
+  z-index: 3;
 }

@@ -5,6 +5,7 @@
  * every SFX / weapon / cat vocal / stand-in (as the engine plays them: normalised buffers),
  * every loop, every music track + mood + intensity, and every TTS mp3 must decode.
  */
+import { forceXmas } from '../../shared/xmas';
 import type { IAudio, SfxId, VoiceLine } from '../contracts';
 import { createAudio } from './audio';
 import { makeKit, type Recipe } from './kit';
@@ -163,15 +164,21 @@ export async function audioSelfTest(baseUrl: string, verbose = true): Promise<Se
       return 0;
     }
   };
-  await music('music/menu', 'menu', 'playroom', 0, loopSeconds('menu', 'playroom') * 2);
-  await music('music/victory', 'victory', 'playroom', 0, 16);
-  for (const mood of MOOD_IDS) {
-    const len = loopSeconds('battle', mood);
-    const a = await music(`music/battle/${mood}@0`, 'battle', mood, 0, len / 2);
-    const b = await music(`music/battle/${mood}@0.5`, 'battle', mood, 0.5, len / 2);
-    const c = await music(`music/battle/${mood}@1`, 'battle', mood, 1, len);
-    report(`music/battle/${mood}/layers`, `${f3(a)} < ${f3(b)} < ${f3(c)}`, a < b && b < c ? [] : ['LAYERS']);
+  // the whole score twice: every day, and with the Christmas layer
+  for (const xmas of [false, true]) {
+    forceXmas(xmas);
+    const pre = xmas ? 'music/xmas' : 'music';
+    await music(`${pre}/menu`, 'menu', 'playroom', 0, loopSeconds('menu', 'playroom') * 2);
+    await music(`${pre}/victory`, 'victory', 'playroom', 0, 16);
+    for (const mood of MOOD_IDS) {
+      const len = loopSeconds('battle', mood);
+      const a = await music(`${pre}/battle/${mood}@0`, 'battle', mood, 0, len / 2);
+      const b = await music(`${pre}/battle/${mood}@0.5`, 'battle', mood, 0.5, len / 2);
+      const c = await music(`${pre}/battle/${mood}@1`, 'battle', mood, 1, len);
+      report(`${pre}/battle/${mood}/layers`, `${f3(a)} < ${f3(b)} < ${f3(c)}`, a < b && b < c ? [] : ['LAYERS']);
+    }
   }
+  forceXmas(null);
 
   // --- voice files -------------------------------------------------------------------------------
   const dec = new OfflineAudioContext(1, 1, 44100);

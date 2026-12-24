@@ -9,7 +9,8 @@ import { CLASSES, PICKUP_INFO, WEAPONS } from '../shared/defs';
 import { DANCE67_SECONDS, EYE_HEIGHT, RUN_SPEED } from '../shared/constants';
 import { levelFromXp, xpForMatch } from '../shared/progression';
 import { KF, PF, PW, SLOT, type EmoteId, type GameEvent, type MapDef, type MatchResult, type Vec3, type WeaponId } from '../shared/types';
-import type { CatAnimInput, HudFrame, ICatModel, IAudio, IEffects, IEntityRenderer, IGameClient, IHud, IMapScene, IMenus, IViewModel, ImpactKind, PlayerView, SfxId, ViewModelInput, VoiceLine, WorldView } from './contracts';
+import { bombkiForMatch, earnBombki, xmasActive, xmasXpBonus } from '../shared/xmas';
+import type { CatAnimInput, HudFrame, ICatModel, IAudio, IEffects, IEntityRenderer, IGameClient, IHud, IMapScene, IMenus, IViewModel, ImpactKind, PlayerView, SfxId, ViewModelInput, VoiceLine, WorldView, XmasResult } from './contracts';
 import type { Engine } from './engine';
 import { Input } from './input';
 import { createCat } from './render/cat';
@@ -100,6 +101,8 @@ export class Game {
   private scoreboardOpen = false;
   private wheelOpen = false;
   private resultShown = false;
+  /** When this match started, if that was during the Christmas event (a match over midnight still counts); 0 = no event. */
+  private xmasAt = 0;
   private stopMode67: (() => void) | null = null;
   private stopSpin: (() => void) | null = null;
   private stopStink: (() => void) | null = null;
@@ -203,6 +206,7 @@ export class Game {
   }
 
   private buildMap(map: MapDef): void {
+    if (!this.resultShown) this.xmasAt = xmasActive() ? Date.now() : 0;
     const { engine } = this.d;
     this.disposeMap();
     this.world = buildCollisionWorld(map);
@@ -1076,6 +1080,10 @@ export class Game {
       case 'announce':
         if (ev.key === 'one_minute') audio.voice('ann_one_minute');
         else if (ev.key === 'last_ten') audio.voice('ann_last_ten');
+        else if (ev.key === 'xmas_star') {
+          audio.play('xmas_star');
+          for (const c of this.cats.values()) if (c.alive) fx.confetti({ x: c.lastX, y: c.lastY + 1.6, z: c.lastZ }, 14);
+        }
         break;
       default:
         break;
@@ -1165,10 +1173,18 @@ export class Game {
     const before = levelFromXp(profile.xp).level;
     let total = 0;
     let lines: { label: { pl: string; en: string }; xp: number }[] = [];
+    let xmas: XmasResult | undefined;
     if (r.you) {
       const xp = xpForMatch(r.you, r.standings.length);
       total = xp.total;
       lines = xp.lines;
+      if (this.xmasAt) {
+        const bonus = xmasXpBonus(total);
+        lines.push(bonus);
+        total += bonus.xp;
+        const gain = bombkiForMatch(r.you);
+        xmas = { ...gain, dishes: earnBombki(profile, gain.bombki, this.xmasAt), total: profile.xmas.bombki };
+      }
       profile.xp += total;
       const st = profile.stats;
       st.matches++;
@@ -1205,6 +1221,6 @@ export class Game {
     this.d.saveProfile(profile);
     const after = levelFromXp(profile.xp).level;
     this.d.input.unlock();
-    this.d.hud.showResult(r, { total, lines, levelBefore: before, levelAfter: after }, c.view.map);
+    this.d.hud.showResult(r, { total, lines, levelBefore: before, levelAfter: after, xmas }, c.view.map);
   }
 }

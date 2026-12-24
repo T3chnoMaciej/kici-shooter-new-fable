@@ -4,7 +4,20 @@
  */
 import './orientation.css';
 import { onLangChange, registerStrings, t } from '../i18n';
-import { isIos, isStandalone, isTouch } from '../platform';
+import { isAndroid, isIos, isStandalone, isTouch } from '../platform';
+
+/** Chrome on Android hands over its own install dialog; it may come before the page is painted. */
+interface InstallEvent extends Event {
+  prompt(): Promise<unknown>;
+}
+let installEvent: InstallEvent | null = null;
+let onInstallable: (() => void) | null = null;
+if (isTouch)
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e as InstallEvent;
+    onInstallable?.();
+  });
 
 registerStrings({
   'rotate.title': { pl: 'Obróć telefon', en: 'Turn your phone' },
@@ -13,12 +26,18 @@ registerStrings({
     pl: 'Nie obraca się? W Centrum sterowania jest włączona blokada obrotu. Kotek prosi: wyłącz ją.',
     en: 'It does not turn? The rotation lock in Control Centre is on. Kitty says: please turn it off.',
   },
+  'rotate.lock.and': { pl: 'Nie obraca się? Zjedź palcem z góry ekranu i włącz autoobracanie.', en: 'It does not turn? Swipe down from the top and switch auto-rotate on.' },
   'rotate.appTitle': { pl: 'Chcesz cały ekran?', en: 'Want the whole screen?' },
   'rotate.appSub': { pl: 'Kotek zamieszka obok innych ikonek. Otwórz tę stronę w Safari i:', en: 'Kitty will live next to your other icons. Open this page in Safari and:' },
   'rotate.step1': { pl: 'Stuknij {0} na dole po prawej, potem {1} <b>Udostępnij</b>.', en: 'Tap {0} at the bottom right, then {1} <b>Share</b>.' },
   'rotate.step2': { pl: 'Wybierz {0} <b>Dodaj do ekranu początkowego</b>.', en: 'Choose {0} <b>Add to Home Screen</b>.' },
   'rotate.step3': { pl: 'Zostaw włączone {0} <b>Otwórz jako aplikację internetową</b>.', en: 'Keep {0} <b>Open as Web App</b> on.' },
   'rotate.step4': { pl: 'Stuknij <b>Dodaj</b>. Od teraz startuj z ikonki z kotkiem.', en: 'Tap <b>Add</b>. From now on start from the kitty icon.' },
+  'rotate.install': { pl: 'Zainstaluj kotka', en: 'Install kitty' },
+  'rotate.and.sub': { pl: 'Kotek zamieszka obok innych ikonek. Otwórz tę stronę w Chrome i:', en: 'Kitty will live next to your other icons. Open this page in Chrome and:' },
+  'rotate.and1': { pl: 'Stuknij <b>⋮</b> w prawym górnym rogu.', en: 'Tap <b>⋮</b> in the top right corner.' },
+  'rotate.and2': { pl: 'Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>.', en: 'Choose <b>Install app</b> or <b>Add to Home screen</b>.' },
+  'rotate.and3': { pl: 'Potwierdź. Od teraz startuj z ikonki z kotkiem.', en: 'Confirm. From now on start from the kitty icon.' },
   'rotate.login': { pl: 'W nowej aplikacji zaloguj się jeszcze raz. Tylko raz. Konto jest to samo.', en: 'Log in once more inside the new app. Only once. It is the same account.' },
 });
 
@@ -55,19 +74,27 @@ function isTyping(): boolean {
 /** Watches the phone; `onChange` hears every time the page appears or goes away. No-op on desktop. */
 export function mountOrientationGate(onChange?: (portrait: boolean) => void): void {
   if (!isTouch) return;
-  const install = isIos && !isStandalone;
+  const install = (isIos || isAndroid) && !isStandalone;
   const root = document.createElement('div');
   root.className = 'kgate' + (install ? ' has-install' : '');
   root.setAttribute('role', 'dialog');
   root.hidden = true;
 
   const paint = (): void => {
-    const li = [t('rotate.step1', MORE, SHARE), t('rotate.step2', PLUS), t('rotate.step3', SWITCH), t('rotate.step4')].map((s) => `<li><span>${s}</span></li>`).join('');
-    const steps = install ? `<section class="kgate-app"><h2>${t('rotate.appTitle')}</h2><p>${t('rotate.appSub')}</p><ol>${li}</ol><p class="kgate-login">${t('rotate.login')}</p></section>` : '';
-    root.innerHTML = `<div class="kgate-page">${PHONE}<h1>${t('rotate.title')}</h1><p class="kgate-line">${t('rotate.line')}</p>${steps}<p class="kgate-lock">${t('rotate.lock')}</p></div>`;
+    const steps1 = isAndroid ? ['rotate.and1', 'rotate.and2', 'rotate.and3'].map((k) => t(k)) : [t('rotate.step1', MORE, SHARE), t('rotate.step2', PLUS), t('rotate.step3', SWITCH), t('rotate.step4')];
+    const li = steps1.map((s) => `<li><span>${s}</span></li>`).join('');
+    const steps = install ? `<section class="kgate-app"><h2>${t('rotate.appTitle')}</h2>${installEvent ? `<button type="button" class="kgate-install">${t('rotate.install')}</button>` : `<p>${t(isAndroid ? 'rotate.and.sub' : 'rotate.appSub')}</p><ol>${li}</ol>`}${isIos ? `<p class="kgate-login">${t('rotate.login')}</p>` : ''}</section>` : '';
+    root.innerHTML = `<div class="kgate-page">${PHONE}<h1>${t('rotate.title')}</h1><p class="kgate-line">${t('rotate.line')}</p>${steps}<p class="kgate-lock">${t(isAndroid ? 'rotate.lock.and' : 'rotate.lock')}</p></div>`;
   };
   paint();
   onLangChange(paint);
+  onInstallable = paint;
+  root.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('.kgate-install') || !installEvent) return;
+    void installEvent.prompt(); // good for one try
+    installEvent = null;
+    paint();
+  });
   document.body.appendChild(root);
 
   const mq = matchMedia('(orientation: portrait)');

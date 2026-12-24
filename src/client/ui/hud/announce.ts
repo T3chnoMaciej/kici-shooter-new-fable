@@ -11,7 +11,7 @@ import { ANNOUNCE, MEME_POPUPS, multiKillTitle, streakTitle } from '../../../sha
 import { t, tr } from '../../i18n';
 import { add, anim, clamp, h, hex, ico, nameOf, type HudCtx } from './dom';
 import { HUD_STRINGS } from './strings';
-import { ICON_AIRHORN, ICON_SHADES, PICKUP_ICONS } from './icons';
+import { ICON_AIRHORN, ICON_FIRST_STAR, ICON_SHADES, PICKUP_ICONS } from './icons';
 
 type KillEv = Extract<GameEvent, { t: 'kill' }>;
 
@@ -30,6 +30,8 @@ export interface Announce {
   ribbon(text: L10n | string, tone?: 'plain' | 'hot'): void;
   /** Big centre slam with arbitrary text (used for the FIGHT call). */
   slamText(text: string, sub?: string): void;
+  /** Christmas event: the first star comes out. */
+  star(): void;
   pickup(kind: PickupKind): void;
   update(dt: number): void;
   reset(): void;
@@ -66,6 +68,17 @@ export function createAnnounce(ctx: HudCtx): Announce {
   add(rib, h('i', 'kh-ribbon-end kh-ribbon-l'), ribTxt, h('i', 'kh-ribbon-end kh-ribbon-r'));
   const ribQueue: { text: L10n | string; tone: string }[] = [];
   let ribBusy = 0;
+  let ribAnim: Animation | null = null;
+
+  // --- the first star (Christmas event) -----------------------------------
+  const star = h('div', 'kh-star');
+  const starIco = ico(ICON_FIRST_STAR, 'kh-star-ico');
+  const starCard = h('div', 'kh-star-card');
+  const starTtl = h('b');
+  const starLine = h('span');
+  add(starCard, starTtl, starLine);
+  add(star, starCard, starIco);
+  let starAnims: (Animation | null)[] = [];
 
   // --- memes ----------------------------------------------------------------
   const memes = h('div', 'kh-memes');
@@ -112,7 +125,7 @@ export function createAnnounce(ctx: HudCtx): Announce {
   }
   let toastNext = 0;
 
-  add(el, memes, t67, rib, title, slam, pts, shades, toasts);
+  add(el, memes, t67, rib, star, title, slam, pts, shades, toasts);
 
   let slamAnim: Animation | null = null;
   let titleAnim: Animation | null = null;
@@ -229,6 +242,42 @@ export function createAnnounce(ctx: HudCtx): Announce {
     if (ribQueue.length < 4) ribQueue.push({ text, tone });
   }
 
+  function showStar(): void {
+    starTtl.textContent = tr(announceText('xmas_star')!);
+    starLine.textContent = t('hud.xmas.star.line');
+    // it takes the ribbon's place; queued ribbons wait
+    ribAnim?.cancel();
+    ribBusy = 3;
+    for (const a of starAnims) a?.cancel();
+    starAnims = [
+      anim(star, [{ opacity: 1 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], 2900, { easing: 'linear' }),
+      anim(
+        starIco,
+        [
+          { transform: 'translate(-130%,-130%) rotate(-12deg) scale(0.6)' },
+          { transform: 'translate(0,0) rotate(-6deg) scale(1.25)', offset: 0.17 },
+          { transform: 'translate(0,0) rotate(4deg) scale(0.95)', offset: 0.23 },
+          { transform: 'translate(0,0) rotate(-4deg) scale(1)', offset: 0.3 },
+          { transform: 'translate(0,0) rotate(5deg) scale(1.04)', offset: 0.6 },
+          { transform: 'translate(0,0) rotate(-4deg) scale(1)' },
+        ],
+        2900,
+      ),
+      anim(
+        starCard,
+        [
+          { opacity: 0, transform: 'scale(0.2) rotate(-4deg)' },
+          { opacity: 0, transform: 'scale(0.2) rotate(-4deg)', offset: 0.13 },
+          { opacity: 1, transform: 'scale(1.06) rotate(0.5deg)', offset: 0.21 },
+          { opacity: 1, transform: 'scale(1) rotate(-1deg)', offset: 0.26 },
+          { opacity: 1, transform: 'scale(1) rotate(-1deg)' },
+        ],
+        2900,
+        { easing: 'linear' },
+      ),
+    ];
+  }
+
   function onKill(ev: KillEv, view: WorldView): void {
     const chaos = clamp(ctx.settings.chaos, 0, 1);
     const selfKill = ev.by === ev.on || (ev.flags & KF.SUICIDE) !== 0;
@@ -334,7 +383,7 @@ export function createAnnounce(ctx: HudCtx): Announce {
       ribTxt.textContent = typeof r.text === 'string' ? r.text : tr(r.text);
       rib.classList.toggle('is-hot', r.tone === 'hot');
       ribBusy = 2.5;
-      anim(
+      ribAnim = anim(
         rib,
         [
           { opacity: 0, transform: 'translateX(-50%) scaleX(0.2)' },
@@ -361,6 +410,7 @@ export function createAnnounce(ctx: HudCtx): Announce {
     titleAnim?.cancel();
     shadesAnim?.cancel();
     shadesCapAnim?.cancel();
+    for (const a of starAnims) a?.cancel();
     for (const p of ptPool) p.a?.cancel();
     for (const m of memePool) m.a?.cancel();
     for (const p of toastPool) p.a?.cancel();
@@ -371,5 +421,5 @@ export function createAnnounce(ctx: HudCtx): Announce {
     ctx.root.classList.remove('is-shaking');
   }
 
-  return { el, onKill, onTrue67, ribbon, slamText, pickup, update, reset };
+  return { el, onKill, onTrue67, ribbon, slamText, star: showStar, pickup, update, reset };
 }

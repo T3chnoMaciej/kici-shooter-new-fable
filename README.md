@@ -110,3 +110,9 @@ competitive shooters. All characters, names, drawings, texts, sounds and music a
 It is not affiliated with any book series, publisher or game.
 
 *Morał: dzielimy się zabawkami. Ale nie Rybomiotem.*
+
+## Kocia Wigilia (24 December - 6 January)
+
+A time-limited event that switches itself on and off every year by the Polish calendar: snow and lights,
+the First Star that brings presents during a match, +67% XP, and baubles that buy twelve dishes with hats,
+skins and titles that stay forever. Rules: `src/shared/xmas.ts`. Test it with `?xmas=1` or `?xmas=0`.

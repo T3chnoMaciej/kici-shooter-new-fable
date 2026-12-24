@@ -15,6 +15,7 @@
  * Placeholders: {k} killer, {v} victim, {s} killer streak (kill lines), {n} player name (join / leave lines).
  */
 import { KF, type KillCause, type L10n } from './types';
+import { humanVoiceNight, xmasActive } from './xmas';
 
 export type BotChatSituation = 'spawn' | 'kill' | 'death' | 'win' | 'lose' | 'idle' | 'true67' | 'poop' | 'greet' | 'vote';
 
@@ -43,6 +44,29 @@ function fillStr(s: string, vars: Record<string, string>): string {
 /** Substitutes {x} placeholders in both languages, e.g. fillLine(pick(JOIN_LINES, rnd), { n: name }). */
 export function fillLine(line: L10n, vars: Record<string, string>): L10n {
   return { pl: fillStr(line.pl, vars), en: fillStr(line.en, vars) };
+}
+
+/** Every base line plus event lines spread evenly between them: 2 lines of 5 are festive (`once` = no repeats, so maybe fewer). */
+function mix<T>(base: readonly T[], extra: readonly T[], once = false): T[] {
+  const want = Math.round((base.length * 2) / 3);
+  const n = once ? Math.min(want, extra.length) : want;
+  const out: T[] = [];
+  let k = 0;
+  base.forEach((line, i) => {
+    out.push(line);
+    while (k * base.length < n * (i + 1)) out.push(extra[k++ % extra.length]);
+  });
+  return out;
+}
+
+/**
+ * An array that contains the event lines only while the Christmas event is on. The calendar is asked on every
+ * read, so consumers index / map / pick it like any other array and the festive lines leave by themselves.
+ */
+function seasonal<T>(base: T[], extra: readonly T[], once = false): T[] {
+  const festive = mix(base, extra, once);
+  const now = (t: T[]): T[] => (xmasActive() ? festive : t);
+  return new Proxy(base, { get: (t, p) => Reflect.get(now(t), p), has: (t, p) => Reflect.has(now(t), p) });
 }
 
 // ---------------------------------------------------------------------------
@@ -352,6 +376,59 @@ const STREAK_LINES: L10n[] = bank([
   ['Mama woła na obiad. {k} nie idzie. {k} ma {s} z rzędu. {v} może iść.', 'Mom calls for dinner. {k} is not coming. {k} has {s} in a row. {v} is free to go.'],
 ]);
 
+// --- Christmas event (only while xmasActive()) ---
+const XMAS_FISH: L10n[] = bank([
+  ['Śledzik pod pierzynką. {k} podaje. Teraz pod pierzynką leży {v}. Śledzika już nie ma.', 'Herring under a blanket. {k} serves it. Now {v} lies under the blanket. The herring is gone.'],
+  ['Śledź w oleju. Śledź w śmietanie. Śledź w powietrzu. {k} zna trzy przepisy. {v} dostaje trzeci.', 'Herring in oil. Herring in cream. Herring in mid-air. {k} knows three recipes. {v} gets the third.'],
+  ['Na stole jest dwanaście potraw. {k} podaje rybę. {v} kończy kolację na pierwszej.', 'There are twelve dishes on the table. {k} serves the fish. {v} finishes dinner after the first.'],
+  ['Karp patrzy z wanny. {k} rzuca rybę. {v} robi BUM. Karp nic nie mówi. Karp ma dziś szczęście.', 'The carp watches from the bathtub. {k} throws a fish. {v} goes BOOM. The carp says nothing. The carp is lucky today.'],
+  ['Uważaj na ości, mówi babcia. {v} uważa na ości. {k} nie wspomina o zapalniku.', 'Mind the bones, says Grandma. {v} minds the bones. {k} does not mention the fuse.'],
+]);
+const XMAS_KILL: Partial<Record<KillCause, L10n[]>> = {
+  sledz: XMAS_FISH,
+  rybomiot: XMAS_FISH,
+  herring_rain: XMAS_FISH,
+  kapciomiot: bank([
+    ['Pod choinką są kapcie. Zawsze są kapcie. {k} rozdaje. {v} dostaje oba.', 'There are slippers under the tree. There are always slippers. {k} hands them out. {v} gets both.'],
+    ['{v} je piernik przed kolacją. {k} to widzi. Kapeć też to widzi.', '{v} eats gingerbread before dinner. {k} sees it. The slipper sees it too.'],
+    ['Kto wchodzi w butach na wyprany dywan? {v}. Kto ma kapcie? {k}. Wesołych świąt.', 'Who walks on the clean carpet with shoes on? {v}. Who has slippers? {k}. Merry Christmas.'],
+    ['{v} mówi, że barszcz jest z torebki. Zapada cisza. {k} zdejmuje kapeć.', '{v} says the soup came from a packet. The room goes quiet. {k} takes off a slipper.'],
+  ]),
+  ogorek: bank([
+    ['Ogórek to nie jest potrawa wigilijna. {k} ma inne zdanie. {v} dostaje całego.', 'A cucumber is not a Christmas dish. {k} disagrees. {v} gets the whole thing.'],
+    ['{v} rozpakowuje prezent. W środku jest ogórek. {k} patrzy na reakcję. Reakcja jest dobra.', '{v} unwraps a present. There is a cucumber inside. {k} watches the reaction. It is a good reaction.'],
+    ['Sałatka jarzynowa potrzebuje ogórka. {k} kroi. {v} stoi za blisko deski.', 'The vegetable salad needs a cucumber. {k} is chopping. {v} stands too close to the board.'],
+  ]),
+  kupa: bank([
+    ['Pod choinką leży niespodzianka. To nie jest prezent. {k} już to wie. {v} wie od teraz.', 'There is a surprise under the tree. It is not a present. {k} knows already. {v} knows as of now.'],
+    ['To wygląda jak piernik. To nie jest piernik. {v} sprawdza łapką. {k} nie umie piec.', 'It looks like gingerbread. It is not gingerbread. {v} checks with a paw. {k} cannot bake.'],
+    ['Widelec leży po lewej. Nóż leży po prawej. Kupa leży pośrodku. {k} nakrywa do stołu. {v} siada.', 'The fork goes on the left. The knife goes on the right. The poop goes in the middle. {k} sets the table. {v} sits down.'],
+    ['{v} szuka pod choinką. {v} znajduje. {v} żałuje. Autor prezentu: {k}.', '{v} looks under the tree. {v} finds something. {v} regrets it. Present by: {k}.'],
+  ]),
+  klebkomiot: bank([
+    ['To jest sweter z reniferem. Sweter gryzie w szyję. {k} robi na drutach. {v} musi przymierzyć.', 'This is a reindeer sweater. It itches. {k} is knitting. {v} has to try it on.'],
+    ['{k} rozdaje szaliki. Wszystkim. Naraz. {v} mówi, że nie trzeba było. Naprawdę.', '{k} hands out scarves. To everyone. At once. {v} says: you should not have. Really.'],
+  ]),
+  tecza: bank([['Tata włącza lampki. Lampki nie działają. {k} włącza Tęczowe Działo. Działo działa. {v} świeci.', 'Dad switches on the fairy lights. They do not work. {k} switches on the Rainbow Cannon. It works. {v} glows.']]),
+  belly_bounce: bank([['{k} próbuje każdej potrawy. Potraw jest dwanaście. BĘC. {v} leci po kompot.', '{k} tries every dish. There are twelve. BONK. {v} flies off to fetch the compote.']]),
+};
+const XMAS_HEADSHOT: L10n[] = bank([
+  ['Bombka jest okrągła. Głowa też jest okrągła. {k} się myli. {v} robi dzyń.', 'A bauble is round. A head is round too. {k} makes a mistake. {v} goes ding.'],
+  ['{v} wypatruje pierwszej gwiazdki. {k} pomaga. {v} widzi od razu siedem.', '{v} is looking for the first star. {k} helps. {v} sees seven at once.'],
+  ['{k} szuka orzecha do zgryzienia. {v} ma głowę. Blisko.', '{k} is looking for a nut to crack. {v} has a head. Close enough.'],
+  ['Wujek pyta: a kiedy headshot? {k} odpowiada od razu. {v} nie ma więcej pytań.', 'Uncle asks: so when is the headshot? {k} answers right away. {v} has no further questions.'],
+]);
+const XMAS_ANY: L10n[] = bank([
+  ['Przy stole jest jedno puste miejsce. Teraz są dwa. {k} nie widzi problemu. {v} widzi sufit.', 'There is one empty seat at the table. Now there are two. {k} sees no problem. {v} sees the ceiling.'],
+  ['{k} składa życzenia. Zdrowia, szczęścia, respawnu. {v} korzysta z trzeciego.', '{k} has wishes for everyone. Health, happiness, a quick respawn. {v} uses the third one.'],
+  ['Tata od wtorku rozplątuje lampki. {k} w tym czasie ma fraga. {v} ma wolne.', 'Dad has been untangling the lights since Tuesday. Meanwhile {k} has a frag. {v} has a day off.'],
+  ['W święta się nie kłócimy, mówi mama. {k} się nie kłóci. {k} strzela. {v} też się już nie kłóci.', 'We do not argue at Christmas, says Mom. {k} does not argue. {k} shoots. {v} does not argue anymore either.'],
+  ['Święta, święta i po świętach. {v} idzie spać. {k} zmiata okruszki.', 'Christmas comes and Christmas goes. So does {v}. {k} sweeps up the crumbs.'],
+  ['{k} daje prezent. Prezent leci bardzo szybko. {v} pyta o paragon.', '{k} gives a present. The present flies very fast. {v} asks for the receipt.'],
+  ['{v} nie dojada kapusty z grochem. {k} nie odpuszcza. Nikt nie wstaje od stołu. {v} nawet nie próbuje.', '{v} does not finish the cabbage with peas. {k} insists. Nobody leaves the table. {v} does not even try.'],
+  ['Kto jest w tym roku grzeczny? Nie {k}. Kto dostaje rózgę? {v}. Narrator też się dziwi.', 'Who is on the nice list? Not {k}. Who gets the lump of coal? {v}. The narrator is surprised too.'],
+]);
+
 /** Share of lines taken from a flag pool when at least one flag applies. */
 const FLAG_SHARE = 0.6;
 /** Share of the flag lines given to the most important applicable flag. */
@@ -359,7 +436,7 @@ const TOP_FLAG_SHARE = 0.6;
 
 /** One or two toddler-book sentences narrating a kill. Placeholders already substituted. */
 export function narrateKill(cause: KillCause, flags: number, streak: number, killer: string, victim: string, rnd: number): L10n {
-  const r = unit(rnd);
+  let r = unit(rnd);
   const vars = { k: killer, v: victim, s: String(streak) };
   const causePool = CAUSE_LINES[cause] ?? CAUSE_LINES.world;
 
@@ -371,6 +448,12 @@ export function narrateKill(cause: KillCause, flags: number, streak: number, kil
   }
   // The TRUE SIX SEVEN is always narrated as such.
   if ((flags & KF.TRUE67) !== 0) return fillLine(pick(TRUE67_LINES, r), vars);
+  if (xmasActive()) {
+    const own = (flags & KF.HEADSHOT) !== 0 ? XMAS_HEADSHOT : XMAS_KILL[cause];
+    const share = own ? 0.45 : 0.3;
+    if (r < share) return fillLine(pick(own ?? XMAS_ANY, r / share), vars);
+    r = (r - share) / (1 - share);
+  }
 
   // Applicable special pools, most notable first.
   const pools: L10n[][] = [];
@@ -523,9 +606,24 @@ const DEATH_REVENGE: L10n[] = bank([
   ['Kto zaczyna, ten obrywa. Stara przedszkolna zasada.', 'Whoever starts it, gets it. An old kindergarten rule.'],
 ]);
 
+const DEATH_XMAS: L10n[] = bank([
+  ['Leżysz pod choinką. Ale nie jako prezent.', 'You are lying under the tree. But not as a present.'],
+  ['Barszcz stygnie. Wracaj.', 'The soup is getting cold. Come back.'],
+  ['Święta to czas odpoczynku. Odpoczywasz.', 'Christmas is a time of rest. You are resting.'],
+  ['Życzymy Ci zdrowia. Szczególnie zdrowia.', 'We wish you good health. Especially the health.'],
+  ['Wujek mówi, że u niego by to nie przeszło.', 'Uncle says he would have dodged that.'],
+  ['Karp też nie ma dziś łatwo.', 'The carp is not having an easy day either.'],
+  ['Mikołaj to widzi. Mikołaj notuje.', 'Santa sees this. Santa is taking notes.'],
+  ['Zrób miejsce na pierogi. Zaraz wstajesz.', 'Make some room for pierogi. You are getting up soon.'],
+]);
+
 /** Short line for the victim's death screen. */
 export function deathLine(cause: KillCause, flags: number, rnd: number): L10n {
-  const r = unit(rnd);
+  let r = unit(rnd);
+  if (xmasActive()) {
+    if (r < 0.35) return pick(DEATH_XMAS, r / 0.35);
+    r = (r - 0.35) / 0.65;
+  }
   const pools: L10n[][] = [];
   if ((flags & KF.SUICIDE) !== 0) pools.push(DEATH_SUICIDE);
   if ((flags & KF.TRUE67) !== 0) pools.push(DEATH_TRUE67);
@@ -611,10 +709,34 @@ export const ANNOUNCE: Record<string, L10n> = {
   backstab: { pl: 'A KUKU!', en: 'PEEKABOO!' },
   streak_ended: { pl: 'KONIEC SERII. LEŻAKOWANIE', en: 'STREAK OVER. NAP TIME' },
   suicide: { pl: 'SKILL ISSUE', en: 'SKILL ISSUE' },
+  xmas_star: { pl: 'PIERWSZA GWIAZDKA! PREZENTY!', en: 'THE FIRST STAR! PRESENTS!' },
 };
 
+const XMAS_MEME_POPUPS: string[] = [
+  'ho ho ho',
+  'such barszcz',
+  'much pieróg',
+  'very karp',
+  'wow prezent',
+  'so choinka',
+  'many uszka',
+  'bombka +1',
+  'karp approved',
+  'wesołych fragów',
+  'gdzie rodzynki',
+  'such sianko',
+  'aura z choinki',
+  'bez okazji',
+  'paragon jest',
+  'wujek pyta',
+  'very kompot',
+  'dwunaste danie',
+  'hu hu ha',
+  'śnieg +67',
+];
+
 /** Doge-speak style popup words shown around the screen on kills. */
-export const MEME_POPUPS: string[] = [
+export const MEME_POPUPS: string[] = seasonal([
   'wow',
   'such frag',
   'very miau',
@@ -683,7 +805,7 @@ export const MEME_POPUPS: string[] = [
   'such bajka',
   'koniec bajki',
   'literally miau',
-];
+], XMAS_MEME_POPUPS);
 
 // ---------------------------------------------------------------------------
 // Bots
@@ -803,6 +925,26 @@ export const BOT_NAMES: string[] = [
   'Sześć_Siedem',
   'Six7Kot',
   'Kapcioszek',
+];
+
+/** Extra nicknames during the Christmas event (at most 16 characters). */
+export const XMAS_BOT_NAMES: string[] = [
+  'KarpZWanny',
+  'BarszczZUszkiem',
+  'SetnyPieróg',
+  'KompotZSuszu',
+  'WujekPyta',
+  'DwunastaPotrawa',
+  'StłuczonaBombka',
+  'LampkiOdWtorku',
+  'SiankoEnjoyer',
+  'PusteMiejsce',
+  'SernikBezRodzyn',
+  'RózgaPro',
+  'SweterZReniferem',
+  'KutiaCoToJest',
+  'MikołajZOsiedla',
+  'IgłyWDywanie',
 ];
 
 const BOT_CHAT: Record<BotChatSituation, string[]> = {
@@ -1006,8 +1148,165 @@ const BOT_CHAT: Record<BotChatSituation, string[]> = {
   ],
 };
 
-/** A lower-case chat line for a bot (at most 80 characters). */
+/** Mixed in during the Christmas event. */
+const XMAS_CHAT: Record<BotChatSituation, string[]> = {
+  spawn: [
+    'wracam z dokładką',
+    'już jestem, tylko barszcz odstawiłem',
+    'respawn pod choinką',
+    'ok, najedzony i gotowy',
+    'nowe życie, ten sam sweter',
+    'kto mi zajął puste miejsce??',
+  ],
+  kill: [
+    'wesołych fragów',
+    'prezent dla ciebie. nie ma za co',
+    'sto lat, sto lat... a nie, to nie to',
+    'masz, od mikołaja',
+    'śledzik podany',
+    'bez paragonu nie przyjmuję zwrotów',
+    'to było pod choinką',
+    'zdrowia życzę. przyda się',
+  ],
+  death: [
+    'byłem grzeczny cały rok i co',
+    'a gdzie magia świąt??',
+    'najadłem się, nie mogę skakać',
+    'to przez rogi, nic nie widzę',
+    'babcia dołożyła mi pierogów na klawiaturę',
+    'w święta?? serio??',
+    'lampki mi migają w monitor',
+    'ej, przy stole się nie strzela',
+  ],
+  win: [
+    'wygrałem, idę zjeść makowiec',
+    'najlepszy prezent ever',
+    'gg i wesołych',
+    'wujek, patrz!! wygrałem',
+    'gwiazdka z nieba. to ja',
+  ],
+  lose: [
+    'gg, wesołych i tak',
+    'w przyszłym roku będę grzeczny',
+    'przegrałem przez kapustę z grochem',
+    'oddaję mecz karpiowi',
+    'zamiast wygranej skarpetki. znowu',
+  ],
+  idle: [
+    'karp dalej jest w wannie. ja się myję w zlewie',
+    'kto dolał barszczu do kompotu',
+    'tata rozplątuje lampki. nie wchodzić',
+    'widział ktoś pierwszą gwiazdkę?',
+    'zjadłem 14 pierogów. to było przed kolacją',
+    'wujek pyta, kiedy się ustatkuję. mam 3 lata',
+    'brb, zrzucam bombkę',
+    'leżę na sianku, nie przeszkadzać',
+    'sernik z rodzynkami czy bez? ostrożnie z odpowiedzią',
+    'kto dostał skarpetki, łapka w górę',
+    'siedzę w kartonie po prezencie. najlepszy prezent',
+  ],
+  true67: [
+    'cud świąteczny!!',
+    'sześć siedem pod choinką!!',
+    'babcia wstała od stołu, żeby to zobaczyć',
+    'pierwsza gwiazdka, a zaraz druga i siódma',
+  ],
+  poop: [
+    'to NIE był piernik',
+    'kto zostawił TO pod choinką',
+    'mikołaju, reklamacja',
+    'a już myślałem, że czekoladka',
+  ],
+  greet: [
+    'wesołych świąt, kotki',
+    'ho ho ho',
+    'dzień dobry, jest wolne miejsce przy stole?',
+    'wpadłem jako niespodziewany gość',
+    'siema i smacznego',
+    'mam 10 minut do kolacji, wujek już jedzie',
+  ],
+  vote: [
+    'tam, gdzie jest choinka',
+    'kuchnia, bo tam stoi sernik',
+    'kosmos, bliżej do gwiazdki',
+    'głosuję na mapę bez wujka',
+  ],
+};
+
+/** Christmas Eve night: animals speak with a human voice. It turns out that they are very polite and a little sad. */
+const NIGHT_CHAT: Record<BotChatSituation, string[]> = {
+  spawn: [
+    'Znów tu jestem. Nikt nie pytał, a jednak czuję, że wypada powiedzieć.',
+    'Wróciłem. Drzwi były otwarte, więc przez chwilę nie chciałem wchodzić.',
+  ],
+  kill: [
+    'Najmocniej przepraszam. To naprawdę nic osobistego.',
+    'Gdybyśmy poznali się przy misce, może bylibyśmy przyjaciółmi.',
+    'Przykro mi. W innym życiu podzielilibyśmy się tuńczykiem. Zostało nam po osiem.',
+    'Zwycięstwo smakuje jak letnie mleko. Człowiek oczekiwał czegoś więcej.',
+    'Proszę przyjąć wyrazy współczucia oraz sześćdziesiąt siedem.',
+  ],
+  death: [
+    'Gratuluję trafienia. Było w nim coś z poezji.',
+    'Odchodzę na chwilę. Uprzejmie proszę nie siadać na moim kocu.',
+    'Zostało mi osiem żyć. Nie róbmy z tego tragedii.',
+    'Zginąć przed deserem. Jakie to do mnie podobne.',
+    'Widziałem światło w tunelu. To była lodówka.',
+  ],
+  win: [
+    'Wygrana. A jednak wracam do tej samej miski.',
+    'Dziękuję Państwu za grę. To był zaszczyt i trochę bieganiny.',
+  ],
+  lose: [
+    'Przegrać w takim towarzystwie to niemal przyjemność.',
+    'Porażka uczy pokory. Koty nie mają na to miejsca w grafiku.',
+  ],
+  idle: [
+    'Dobry wieczór. Czy ktoś z Państwa ma sól?',
+    'Mówię ludzkim głosem raz w roku i nie bardzo wiem, od czego zacząć.',
+    'Kiedy miauczę pod drzwiami, chodzi mi o drzwi. Dziękuję za uwagę.',
+    'Miska nie była pusta. Zobaczyłem dno i ogarnął mnie smutek.',
+    'Czas jest jak kłębek: im mocniej go gonimy, tym szybciej się kończy.',
+    'Szklankę strąciłem celowo. Chciałem, żeby ktoś do mnie przyszedł.',
+    'Karp z wanny prosił, by Państwa pozdrowić. Był w nastroju refleksyjnym.',
+    'Czerwonej kropki nie da się złapać. Długo się z tym godziłem.',
+    'Miałem kiedyś plany. Potem ktoś przyniósł karton.',
+    'Rano znów powiem tylko "miau". Proszę mnie wtedy też posłuchać.',
+    'Śnieg przypomina mi żwirek. Wszystko przypomina mi żwirek.',
+    'Wąsy mam po dziadku. Melancholię również.',
+    'Dziękuję za ten rok. Za tuńczyka w szczególności.',
+    'O trzeciej w nocy nie biegam bez powodu. Biegnę od samego siebie.',
+    'Pan weterynarz to dobry człowiek. Nigdy mu tego nie powiedziałem.',
+    'Czy zostanie Państwu odrobina śmietany? Pytam w imieniu przyjaciela.',
+  ],
+  true67: [
+    'Sześć. Siedem. Jak niewiele trzeba, żeby zamilkł cały pokój.',
+    'Proszę Państwa, byliśmy świadkami czegoś większego od nas.',
+  ],
+  poop: [
+    'Ktoś zostawił tu cząstkę siebie. Jestem głęboko poruszony.',
+    'Proszę Państwa, kuweta stoi w łazience. Zawsze tam stała.',
+  ],
+  greet: [
+    'Dobry wieczór Państwu. Proszę usiąść, za chwilę będę strzelać.',
+    'Kłaniam się nisko. Jestem kotem, inaczej nie umiem.',
+    'Wesołych Świąt. Dziś mogę to wreszcie powiedzieć normalnie.',
+  ],
+  vote: [
+    'Oddaję głos. Dziś wyjątkowo dosłownie.',
+    'Proponowałbym kuchnię. Tam zawsze ktoś na mnie czekał.',
+  ],
+};
+
+/** A lower-case chat line for a bot (at most 80 characters). Only on Christmas Eve night bots write like adults. */
 export function botChat(situation: BotChatSituation, rnd: number): string {
+  if (xmasActive()) {
+    const night = humanVoiceNight();
+    const share = night ? 0.8 : 0.4;
+    const r = unit(rnd);
+    if (r < share) return pick((night ? NIGHT_CHAT : XMAS_CHAT)[situation] ?? XMAS_CHAT.idle, r / share);
+    rnd = (r - share) / (1 - share);
+  }
   return pick(BOT_CHAT[situation] ?? BOT_CHAT.idle, rnd);
 }
 
@@ -1015,7 +1314,26 @@ export function botChat(situation: BotChatSituation, rnd: number): string {
 // Loading screens, menu, morals
 // ---------------------------------------------------------------------------
 
-export const LOADING_TIPS: L10n[] = bank([
+const XMAS_LOADING_TIPS: L10n[] = bank([
+  ['Pierwsza Gwiazdka wschodzi po 67 sekundach. Potem wraca. Każdy żywy kotek dostaje prezent.', 'The First Star rises after 67 seconds. Later it comes back. Every living kitty gets a present.'],
+  ['Ostatni kotek w tabeli dostaje od Gwiazdki TRYB 67. Bo jest najgrzeczniejszy.', 'The last kitty on the scoreboard gets MODE 67 from the Star. For being the best behaved.'],
+  ['Fragi to bombki. Bombki to dania. Dania to nagrody. Tak działa Wigilia.', 'Frags are baubles. Baubles are dishes. Dishes are rewards. That is how Christmas Eve works.'],
+  ['Zwykły frag to jedna bombka. Frag śledziem to trzy. Tradycja zobowiązuje.', 'A regular frag is one bauble. A herring frag is three. We respect tradition.'],
+  ['Potraw jest dwanaście. Trzeba spróbować każdej. Nawet kompotu z suszu.', 'There are twelve dishes. You have to try each one. Even the dried fruit compote.'],
+  ['Puste miejsce przy stole jest dla niespodziewanego gościa. Gość zwykle ma karabin.', 'The empty seat at the table is for an unexpected guest. The guest usually has a rifle.'],
+  ['Karp mieszka w wannie. Proszę nie pytać karpia o plany na jutro.', 'The carp lives in the bathtub. Please do not ask the carp about its plans for tomorrow.'],
+  ['W Wigilię zwierzęta mówią ludzkim głosem. Koty mają kilka uwag.', 'On Christmas Eve animals speak with a human voice. The cats have some remarks.'],
+  ['Lampki rozplątuje tata. Nie pomagamy. Nie komentujemy. Czekamy.', 'Dad untangles the lights. We do not help. We do not comment. We wait.'],
+  ['Wujek pyta o szkołę, pracę i ślub. Kotek pokazuje statystyki.', 'Uncle asks about school, work and marriage. Kitty shows the match stats.'],
+  ['Sianko leży pod obrusem. Kotek leży na sianku. Pod obrusem. Nikt nie wie.', 'There is hay under the tablecloth. Kitty is on the hay. Under the tablecloth. Nobody knows.'],
+  ['Bombka wisi nisko. Kotek patrzy na bombkę. Wiemy, jak to się skończy.', 'The bauble hangs low. Kitty looks at the bauble. We know how this ends.'],
+  ['Najlepszy prezent to karton. W środku też coś jest. Nieważne co.', 'The best present is the box. There is something inside too. It does not matter what.'],
+  ['Kto był grzeczny, ten dostaje prezent. Kto nie był, ten dostaje śledzia. Tykającego.', 'If you were nice, you get a present. If you were not, you get a herring. A ticking one.'],
+  ['Barszcz na białym obrusie to nie plama. To mapa.', 'Beetroot soup on a white tablecloth is not a stain. It is a map.'],
+  ['Święta trwają do Trzech Króli. Potem choinka idzie spać. Prezenty zostają.', 'The holidays last until January 6. Then the tree goes to sleep. The presents stay.'],
+]);
+
+export const LOADING_TIPS: L10n[] = seasonal(bank([
   ['Trafienie w głowę boli bardziej. Tak jak w życiu.', 'Headshots hurt more. Just like in life.'],
   ['Koty zawsze spadają na cztery łapy. Chyba że na kupę-minę.', 'Cats always land on their feet. Unless they land on a poop mine.'],
   ['Pierwszy chrupek z Miau-K 47 leci prosto. Potem ciągnij myszkę w dół.', 'The first kibble from the Meow-K 47 flies straight. After that, pull the mouse down.'],
@@ -1056,10 +1374,28 @@ export const LOADING_TIPS: L10n[] = bank([
   ['Promocja: dwa fragi w cenie jednego. Wystarczy śledź i tłok.', 'Special offer: two frags for the price of one. All it takes is a herring and a crowd.'],
   ['Rosół babci leczy wszystko. W tej grze robi to mleko. Też dobre.', "Grandma's chicken soup cures everything. In this game milk does that. Also good."],
   ['Nie ma, że boli. Jest respawn.', 'No whining. There is a respawn.'],
+]), XMAS_LOADING_TIPS);
+
+const XMAS_MENU_SUBTITLES: L10n[] = bank([
+  ['i Kocia Wigilia', 'and Kitty Christmas Eve'],
+  ['ubiera choinkę (na chwilę)', 'decorates the tree (briefly)'],
+  ['i karp w wannie', 'and the carp in the bathtub'],
+  ['czeka na pierwszą gwiazdkę', 'waits for the first star'],
+  ['mówi ludzkim głosem', 'speaks with a human voice'],
+  ['rozplątuje lampki', 'untangles the fairy lights'],
+  ['dostaje skarpetki', 'gets socks'],
+  ['siada na pustym miejscu', 'takes the empty seat'],
+  ['zjada dwanaście potraw', 'eats twelve dishes'],
+  ['mówi: wesołych fragów!', 'says: merry fragmas!'],
+  ['i wujek, który pyta', 'and the uncle who asks'],
+  ['był grzeczny (jego zdaniem)', 'was good this year (he says)'],
+  ['woli karton od prezentu', 'prefers the box to the present'],
+  ['podaje śledzika (BUM)', 'serves the herring (BOOM)'],
+  ['sprawdza, co jest pod obrusem', 'checks under the tablecloth'],
 ]);
 
 /** Rotating subtitles under the logo on the book-cover main menu ("Kici-Shooter 67 mówi: ..."). */
-export const MENU_SUBTITLES: L10n[] = bank([
+export const MENU_SUBTITLES: L10n[] = seasonal(bank([
   ['mówi: "SIX SEVEN!"', 'says: "SIX SEVEN!"'],
   ['nie chce spać', 'will not go to sleep'],
   ['i kupa-mina', 'and the poop mine'],
@@ -1082,10 +1418,31 @@ export const MENU_SUBTITLES: L10n[] = bank([
   ['czytany po raz tysiąc pierwszy', 'read for the one thousand and first time'],
   ['mówi: PIF-PAF!', 'says: PEW-PEW!'],
   ['i bardzo zmęczony narrator', 'and the very tired narrator'],
+]), XMAS_MENU_SUBTITLES);
+
+const XMAS_SERIES_TITLES: L10n[] = bank([
+  ['Kici-Shooter ubiera choinkę. Choinka leży', 'Kici-Shooter decorates the tree. The tree is down'],
+  ['Kici-Shooter i karp w wannie', 'Kici-Shooter and the carp in the bathtub'],
+  ['Kici-Shooter pisze list do Mikołaja (prosi o Rybomiot)', 'Kici-Shooter writes to Santa (and wants a Fish Launcher)'],
+  ['Kici-Shooter lepi pierogi. I meble', 'Kici-Shooter makes pierogi. The furniture is sticky'],
+  ['Kici-Shooter czeka na pierwszą gwiazdkę', 'Kici-Shooter waits for the first star'],
+  ['Kici-Shooter rozplątuje lampki. Tom 1 z 12', 'Kici-Shooter untangles the lights. Volume 1 of 12'],
+  ['Kici-Shooter i puste miejsce przy stole', 'Kici-Shooter and the empty seat at the table'],
+  ['Kici-Shooter jedzie do babci. Daleko jeszcze?', 'Kici-Shooter drives to Grandma. Are we there yet?'],
+  ['Kici-Shooter dostaje skarpetki (cztery)', 'Kici-Shooter gets socks (four of them)'],
+  ['Kici-Shooter mówi ludzkim głosem. Narzeka', 'Kici-Shooter speaks with a human voice. To complain'],
+  ['Kici-Shooter i wujek, który pyta', 'Kici-Shooter and the uncle who asks'],
+  ['Kici-Shooter zjada dwanaście potraw. I obrus', 'Kici-Shooter eats twelve dishes. And the tablecloth'],
+  ['Kici-Shooter jest grzeczny (do kolacji)', 'Kici-Shooter is good (until dinner)'],
+  ['Kici-Shooter przymierza sweter z reniferem', 'Kici-Shooter tries on the reindeer sweater'],
+  ['Kici-Shooter tłucze bombkę. Bombka zaczęła', 'Kici-Shooter breaks a bauble. The bauble started it'],
+  ['Kici-Shooter nie lubi rodzynek w serniku', 'Kici-Shooter does not like raisins in cheesecake'],
+  ['Kici-Shooter lepi kotka ze śniegu. Headshot', 'Kici-Shooter builds a snow cat. Headshot'],
+  ['Kici-Shooter i kompot, którego nikt nie chce', 'Kici-Shooter and the compote nobody wants'],
 ]);
 
 /** Fake "also in this series" back-cover titles. */
-export const SERIES_TITLES: L10n[] = bank([
+export const SERIES_TITLES: L10n[] = seasonal(bank([
   ['Kici-Shooter na nocniku', 'Kici-Shooter on the potty'],
   ['Kici-Shooter u dentysty (z Miau-K 47)', 'Kici-Shooter at the dentist (with a Meow-K 47)'],
   ['Kici-Shooter mówi: skill issue', 'Kici-Shooter says: skill issue'],
@@ -1118,10 +1475,23 @@ export const SERIES_TITLES: L10n[] = bank([
   ['Kici-Shooter zostaje sigmą', 'Kici-Shooter becomes a sigma'],
   ['Kici-Shooter sprząta kuwetę. Żart. Minuje', 'Kici-Shooter cleans the litter box. Just kidding. Mines it'],
   ['Wielka księga Kici-Shootera: 67 bajek na dobranoc', 'The Big Book of Kici-Shooter: 67 bedtime stories'],
+]), XMAS_SERIES_TITLES, true);
+
+const XMAS_MORALS: L10n[] = bank([
+  ['Morał: przy stole zawsze zostawiamy jedno miejsce. Na respawn.', 'Moral: we always leave one empty seat at the table. For the respawn.'],
+  ['Morał: życzenia składamy z bliska. Śledzia rzucamy z daleka.', 'Moral: we give wishes from up close. We throw herring from far away.'],
+  ['Morał: karp to też kolega.', 'Moral: the carp is a friend too.'],
+  ['Morał: ostatni będą pierwszymi. Jak tylko dostaną TRYB 67.', 'Moral: the last shall be first. As soon as they get MODE 67.'],
+  ['Morał: nie szukamy prezentów przed Wigilią. Kupy-miny leżą tak samo cicho.', 'Moral: we do not look for presents too early. Poop mines lie just as quietly.'],
+  ['Morał: lampki się plączą. Ludzie też. To nic.', 'Moral: fairy lights get tangled. So do people. That is fine.'],
+  ['Morał: na wujka nie ma ogórka. Na wujka jest cierpliwość.', 'Moral: there is no cucumber for uncles. There is only patience.'],
+  ['Morał: liczy się gest. A potem fragi.', 'Moral: it is the thought that counts. And then the frags.'],
+  ['Morał: kto zjada kompot, ten nie boi się niczego.', 'Moral: whoever drinks the compote fears nothing.'],
+  ['Morał: choinka stoi krótko. Wspomnienia leżą na podłodze długo. To igły.', 'Moral: the tree stands for a short time. The memories stay on the floor for long. They are needles.'],
 ]);
 
 /** Extra end-of-match morals (maps also have their own). */
-export const MORALS: L10n[] = bank([
+export const MORALS: L10n[] = seasonal(bank([
   ['Morał: dzielimy się zabawkami. Ale nie Rybomiotem.', 'Moral: we share our toys. But not the Fish Launcher.'],
   ['Morał: kto pierwszy, ten lepszy. Kto ostatni, ten gapa.', 'Moral: first come, first served. Last come, last place.'],
   ['Morał: zawsze patrzymy pod łapki.', 'Moral: we always watch our paws.'],
@@ -1151,14 +1521,21 @@ export const MORALS: L10n[] = bank([
   ['Morał: co za dużo, to niezdrowo. Nie dotyczy śledzi.', 'Moral: too much of a good thing is bad for you. Does not apply to herring.'],
   ['Morał: a teraz spać. Naprawdę. Jeszcze tylko jeden mecz.', 'Moral: and now to bed. Really. Just one more match.'],
   ['Morał: nie ma morału. Jest 67.', 'Moral: there is no moral. There is 67.'],
-]);
+]), XMAS_MORALS);
 
 // ---------------------------------------------------------------------------
 // Narrated join / leave / respawn / result lines
 // ---------------------------------------------------------------------------
 
+const XMAS_JOIN_LINES: L10n[] = bank([
+  ['Puk, puk. Niespodziewany gość. To {n}. Talerz już czeka.', 'Knock, knock. An unexpected guest. It is {n}. The plate is ready.'],
+  ['{n} otrzepuje łapki ze śniegu. Dobry wieczór.', '{n} shakes the snow off their paws. Good evening.'],
+  ['Przyjeżdża {n}. Korki, śnieg, bagażnik pełen pierogów. Ważne, że cało.', '{n} arrives. Traffic, snow, a trunk full of pierogi. Safe and sound.'],
+  ['{n} siada do stołu. Kapusta jest. Śledź jest. Śledź tyka.', '{n} sits down at the table. There is cabbage. There is herring. The herring is ticking.'],
+]);
+
 /** Narrated "player joined" lines; {n} = player name. Use with fillLine(). */
-export const JOIN_LINES: L10n[] = bank([
+export const JOIN_LINES: L10n[] = seasonal(bank([
   ['To jest {n}. {n} przychodzi się pobawić.', 'This is {n}. {n} has come to play.'],
   ['Puk, puk. To {n}. {n} ma broń i dobre chęci.', 'Knock, knock. It is {n}. {n} has a weapon and good intentions.'],
   ['{n} wchodzi do pokoju. Nie zdejmuje butów. A kto to widział.', '{n} walks into the room. Shoes still on. Well, I never.'],
@@ -1168,7 +1545,7 @@ export const JOIN_LINES: L10n[] = bank([
   ['{n} siada do zabawy. Zabawki są naładowane.', '{n} sits down to play. The toys are loaded.'],
   ['{n} wskakuje do gry. Na cztery łapy.', '{n} jumps into the game. Landing on all four paws.'],
   ['Uwaga, kotki. Idzie {n}.', 'Heads up, kitties. Here comes {n}.'],
-]);
+]), XMAS_JOIN_LINES);
 
 /** Narrated "player left" lines; {n} = player name. Use with fillLine(). */
 export const LEAVE_LINES: L10n[] = bank([
@@ -1198,8 +1575,15 @@ export const RESPAWN_LINES: L10n[] = bank([
   ['Wracasz w jednym kawałku. Puszystym.', 'You are back in one piece. A fluffy one.'],
 ]);
 
+const XMAS_WIN_LINES: L10n[] = bank([
+  ['Wygrywasz. To najlepszy prezent. Bez paragonu.', 'You win. It is the best present. No receipt.'],
+  ['Pierwsze miejsce przy stole. Pierwszy pieróg jest Twój.', 'The first seat at the table. The first pierogi is yours.'],
+  ['Świecisz jak choinka. Ta, której nikt nie przewraca.', 'You shine like a Christmas tree. One that nobody knocks over.'],
+  ['Wygrana! Wujek nie ma pytań.', 'Victory! Uncle has no questions.'],
+]);
+
 /** End-of-match line for the winner (second person). */
-export const WIN_LINES: L10n[] = bank([
+export const WIN_LINES: L10n[] = seasonal(bank([
   ['Wygrywasz. Jesteś najlepszym kotkiem na tej stronie.', 'You win. You are the best kitty on this page.'],
   ['Pierwsze miejsce. Mama będzie dumna. Babcia już jest.', 'First place. Mom will be proud. Grandma already is.'],
   ['Wygrana! +1000 aury. Aura nie mieści się w kartonie.', 'Victory! +1000 aura. The aura does not fit in the box.'],
@@ -1209,7 +1593,7 @@ export const WIN_LINES: L10n[] = bank([
   ['Sigma. Tak po prostu. Sigma.', 'Sigma. Just like that. Sigma.'],
   ['Możesz tańczyć. Teraz naprawdę wolno.', 'You may dance. Now it really is allowed.'],
   ['Puchar jest Twój. Kuweta też. Wszystko jest Twoje.', 'The trophy is yours. So is the litter box. Everything is yours.'],
-]);
+]), XMAS_WIN_LINES);
 
 /** End-of-match line for everybody else (second person). */
 export const LOSE_LINES: L10n[] = bank([

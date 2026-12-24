@@ -96,6 +96,7 @@ import { Rng, clamp, r2, r3, toV3r, viewDir } from './math';
 import { buildCollisionWorld } from './collision';
 import { clonePlayerCore, createPlayerCore, emoteTicks, eyePosition, newStepOutput, resetPlayerCore, resetStepOutput, stepPlayer } from './player-step';
 import { PITCH_LIMIT, beginWeaponSwitch } from './weapon-step';
+import { STAR_EVERY_S, STAR_FIRST_S } from './xmas';
 
 // ---------------------------------------------------------------------------
 // Tuning that only the sim needs
@@ -174,6 +175,12 @@ const POWERUP_TICKS: Record<PowerupId, number> = {
   mode67: secToTicks(POWERUP_MODE67_S),
   chonk: secToTicks(POWERUP_CHONK_S),
 };
+/** First Star presents (Christmas event), all of them ordinary pickups. */
+const STAR_PRESENTS: readonly PickupKind[] = ['catnip', 'chonk', 'armor', 'cream', 'kibble'];
+const STAR_FIRST_TICKS = secToTicks(STAR_FIRST_S);
+const STAR_EVERY_TICKS = secToTicks(STAR_EVERY_S);
+/** No star this close to the end of the match. */
+const STAR_QUIET_TICKS = secToTicks(15);
 
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
@@ -1907,6 +1914,30 @@ export class GameSim implements IGameSim {
     return false;
   }
 
+  /** Christmas event: the First Star gives every living cat one present it can use. */
+  private firstStar(): void {
+    this.events.push({ t: 'announce', key: 'xmas_star', by: -1 });
+    const players = this.players;
+    // the last cat (by points, somebody has to be ahead) was the best behaved one
+    let last: SimPlayer | null = null;
+    let top = 0;
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      if (p.score > top) top = p.score;
+      if (p.alive && (!last || p.score < last.score || (p.score === last.score && p.deaths > last.deaths))) last = p;
+    }
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      if (!p.alive) continue;
+      if (p === last && p.score < top) {
+        this.takePickup(p, 'catnip67');
+        continue;
+      }
+      let k = this.rng.int(STAR_PRESENTS.length);
+      while (!this.takePickup(p, STAR_PRESENTS[k])) k = (k + 1) % STAR_PRESENTS.length; // catnip is always welcome
+    }
+  }
+
   private stepEnvironment(): void {
     const players = this.players;
     const hazards = this.map.hazards;
@@ -1986,6 +2017,7 @@ export class GameSim implements IGameSim {
         this.phaseT--;
         if (this.phaseT === 60 * TICK_RATE && this.matchTicks > 60 * TICK_RATE) this.events.push({ t: 'announce', key: 'one_minute', by: -1 });
         if (this.phaseT === 10 * TICK_RATE && this.matchTicks > 10 * TICK_RATE) this.events.push({ t: 'announce', key: 'last_ten', by: -1 });
+        if (this.opts.xmas && this.liveTicks >= STAR_FIRST_TICKS && (this.liveTicks - STAR_FIRST_TICKS) % STAR_EVERY_TICKS === 0 && this.phaseT > STAR_QUIET_TICKS && !this.endRequested) this.firstStar();
         if (this.phaseT <= 0 || this.endRequested) this.startEnd();
         break;
       case 'end': {

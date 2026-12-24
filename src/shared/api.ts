@@ -118,6 +118,8 @@ export interface SimOptions {
   seed: number;
   /** All map ids that may be offered in the end-of-match vote. */
   mapPool: string[];
+  /** Christmas event match: the First Star brings presents (xmas.ts). */
+  xmas?: boolean;
   /** Skip the warmup countdown (tests). */
   noWarmup?: boolean;
 }

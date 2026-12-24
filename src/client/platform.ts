@@ -11,6 +11,8 @@ export const isTouch: boolean = query.has('touch') ? query.get('touch') !== '0' 
 
 export const isIos: boolean = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
+export const isAndroid: boolean = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+
 /** Started from the home screen (no browser chrome). */
 export const isStandalone: boolean =
   typeof window !== 'undefined' && ((navigator as unknown as { standalone?: boolean }).standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches));

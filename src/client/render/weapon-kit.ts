@@ -6,6 +6,7 @@
  *   - 'atlas'  : everything opaque (vertex colours x a small decal atlas) - one draw call
  *   - 'skin'   : the recolourable body when a non-default skin is active - one draw call
  *   - 'glass'  : translucent shells (bottles, kibble magazine) - one draw call
+ *   - 'lights' : the string of fairy lights of the 'lampki' skin - one draw call
  *   - 'glow'   : emissive bits (laser lens, rainbow barrel)
  *   - one welded, pre-displaced ink hull (outline) per node - one draw call
  * so a third-person weapon costs 2-8 draw calls instead of 60.
@@ -658,7 +659,7 @@ function wrapStroke(ctx: CanvasRenderingContext2D, S: number, fn: (ox: number, o
   for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) fn(ox, oy);
 }
 
-function getSkinTexture(kind: 'scribble' | 'cardboard' | 'gold' | 'sparkle' | 'rainbow'): THREE.CanvasTexture {
+function getSkinTexture(kind: 'scribble' | 'cardboard' | 'gold' | 'sparkle' | 'rainbow' | 'icing' | 'needles'): THREE.CanvasTexture {
   const hit = skinTex.get(kind);
   if (hit) return hit;
   const S = 256;
@@ -793,6 +794,59 @@ function getSkinTexture(kind: 'scribble' | 'cardboard' | 'gold' | 'sparkle' | 'r
         ctx.fill();
       });
     }
+  } else if (kind === 'icing') {
+    // gingerbread: baked brown with crumbs, white icing squiggles, candy dots
+    ctx.fillStyle = '#b3713a';
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rnd() < 0.6 ? `rgba(92,46,14,${0.12 + rnd() * 0.2})` : `rgba(236,178,112,${0.15 + rnd() * 0.25})`;
+      ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3, 2 + rnd() * 2);
+    }
+    // squiggles run along the barrel (u) and tile
+    for (const y0 of [40, 168]) {
+      for (const [dy, w, css] of [[4, 17, 'rgba(92,46,14,0.45)'], [0, 14, '#fffaf0']] as const) {
+        ctx.strokeStyle = css;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        for (let x = -8; x <= S + 8; x += 4) ctx.lineTo(x, y0 + dy + Math.sin((x / S) * Math.PI * 8) * 20);
+        ctx.stroke();
+      }
+    }
+    const candy = ['#e8413c', '#59c46b', '#ffd23f', '#ff7eb6', '#4c8fe6', '#e8413c', '#ffd23f', '#59c46b'];
+    for (let i = 0; i < 8; i++) {
+      const x = 32 + (i % 4) * 64;
+      const y = i < 4 ? 104 : 232;
+      ctx.fillStyle = 'rgba(92,46,14,0.45)';
+      ctx.beginPath();
+      ctx.arc(x, y + 3, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = candy[i];
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.arc(x - 4, y - 4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'needles') {
+    // fir twigs: short strokes, darker and lighter
+    ctx.fillStyle = '#d8d8d8';
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 520; i++) {
+      const x = rnd() * S;
+      const y = rnd() * S;
+      const a = (rnd() < 0.5 ? 0.55 : -0.55) + rnd() * 0.3;
+      const len = 14 + rnd() * 14;
+      ctx.strokeStyle = rnd() < 0.55 ? `rgba(20,50,40,${0.2 + rnd() * 0.25})` : `rgba(255,255,255,${0.35 + rnd() * 0.4})`;
+      ctx.lineWidth = 3;
+      wrapStroke(ctx, S, (ox, oy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        ctx.stroke();
+      });
+    }
   } else {
     const bands = ['#ff5a5f', '#ff9a3c', '#ffd93d', '#6bd66b', '#3fd0c8', '#4c9cf0', '#9b6bf0', '#ff7ec8'];
     const bw = S / bands.length;
@@ -832,6 +886,10 @@ function matSkin(skin: SkinId): THREE.Material {
   } else if (skin === 'gold') {
     m = toonMaterial(0xffffff, { map: getSkinTexture('gold'), vertexColors: true, unique: true, emissive: 0xfff0b0, emissiveIntensity: 1 });
     m.emissiveMap = getSkinTexture('sparkle');
+  } else if (skin === 'piernik') {
+    m = toonMaterial(0xffffff, { map: getSkinTexture('icing'), vertexColors: true, unique: true });
+  } else if (skin === 'lampki') {
+    m = toonMaterial(0xffffff, { map: getSkinTexture('needles'), vertexColors: true, unique: true });
   } else {
     m = toonMaterial(0xffffff, { map: getSkinTexture('rainbow'), vertexColors: true, unique: true, emissive: 0x2a2a2a, emissiveIntensity: 1 });
   }
@@ -854,6 +912,24 @@ function matGlowVC(): THREE.Material {
   if (!m) {
     m = toonMaterial(0xffffff, { vertexColors: true, emissive: 0x3c3c3c, emissiveIntensity: 1, unique: true });
     mats.set('glowvc', m);
+  }
+  return m;
+}
+
+let blinkTex: THREE.DataTexture | null = null;
+
+/** Fairy lights: unlit vertex colours x a tiny brightness strip (row 0 = bulbs, scrolls; row 1 = the wire, constant). */
+function matLights(): THREE.Material {
+  let m = mats.get('lights');
+  if (!m) {
+    const lum = [255, 255, 255, 135, 255, 255, 180, 255, 255, 255, 255, 255, 255, 255, 255, 255];
+    blinkTex = new THREE.DataTexture(new Uint8Array(lum.flatMap((l) => [l, l, l, 255])), 8, 2, THREE.RGBAFormat);
+    blinkTex.wrapS = THREE.RepeatWrapping;
+    blinkTex.minFilter = THREE.LinearFilter;
+    blinkTex.magFilter = THREE.LinearFilter;
+    blinkTex.needsUpdate = true;
+    m = new THREE.MeshBasicMaterial({ map: blinkTex, vertexColors: true });
+    mats.set('lights', m);
   }
   return m;
 }
@@ -885,9 +961,17 @@ export function animateRainbow(t: number): void {
   if (tex) tex.offset.x = -(t * 0.45) % 1;
 }
 
+/** Lets the shared fairy lights fade in and out one after another. Idempotent, like animateRainbow. */
+export function animateLights(t: number): void {
+  if (blinkTex) blinkTex.offset.x = (t * 0.22) % 1;
+}
+
 // ---------------------------------------------------------------------------
 // Skin colour transforms
 // ---------------------------------------------------------------------------
+
+/** Skins this build can draw (a newer server may name others: those fall back to the default look). */
+export const KNOWN_SKINS: ReadonlySet<string> = new Set<SkinId>(['default', 'pastel', 'cardboard', 'gold', 'rainbow', 'piernik', 'lampki']);
 
 const _hsl = { h: 0, s: 0, l: 0 };
 const _ca = new THREE.Color();
@@ -909,11 +993,123 @@ function skinColor(skin: SkinId, hex: number, out: THREE.Color): void {
     _ca.setHex(0xc47f0a);
     _cb.setHex(0xffe14d);
     out.copy(_ca).lerp(_cb, Math.min(1, 0.2 + l * 0.9));
+  } else if (skin === 'piernik') {
+    // the texture carries the brown, so only a hint of the part shading (keeps the icing white)
+    const v = Math.min(1, 0.8 + 0.26 * l);
+    out.setRGB(v, v, v, THREE.SRGBColorSpace);
+  } else if (skin === 'lampki') {
+    _ca.setHex(0x1c5a41);
+    _cb.setHex(0x3f9a68);
+    out.copy(_ca).lerp(_cb, Math.min(1, l));
   } else {
     const v = 0.8 + 0.2 * l;
     out.setRGB(v, v, v, THREE.SRGBColorSpace);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Fairy lights (skin 'lampki'): a string wound around the baked body
+// ---------------------------------------------------------------------------
+
+const BULBS = [0xff3b30, 0xffc21a, 0x3fe06a, 0x3f9dff, 0xff5fb8];
+
+/** Winds a wire with bulbs around the triangle soup `p` (rays shot at the axis find the surface). null = part too small. */
+function windLights(p: number[], bulbR: number): Acc | null {
+  const mn = [Infinity, Infinity, Infinity];
+  const mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i++) {
+    mn[i % 3] = Math.min(mn[i % 3], p[i]);
+    mx[i % 3] = Math.max(mx[i % 3], p[i]);
+  }
+  const size = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+  const ax = size[2] >= size[0] && size[2] >= size[1] ? 2 : size[1] >= size[0] ? 1 : 0;
+  const len = size[ax];
+  if (!(len > 0.09)) return null;
+  const u = (ax + 1) % 3;
+  const v = (ax + 2) % 3;
+  const out: Acc = { pos: [], nor: [], uv: [], col: [] };
+  const push = (geo: THREE.BufferGeometry, color: (ny: number) => void, uvx: number, uvy: number): void => {
+    const g = soupOf(geo);
+    const gp = g.getAttribute('position');
+    const gn = g.getAttribute('normal');
+    for (let i = 0; i < gp.count; i++) {
+      _v.fromBufferAttribute(gp, i).applyMatrix4(_wm);
+      _n.fromBufferAttribute(gn, i);
+      color(_n.y);
+      out.pos.push(_v.x, _v.y, _v.z);
+      out.nor.push(_n.x, _n.y, _n.z);
+      out.uv.push(uvx, uvy);
+      out.col.push(_c.r, _c.g, _c.b);
+    }
+  };
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
+  const prev = new THREE.Vector3();
+  let hasPrev = false;
+  const pitch = 0.105;
+  const per = 14; // wire points per turn
+  const n = Math.max(per, Math.round((len / pitch) * per));
+  let bulbs = 0;
+  let since = 2;
+  for (let i = 0; i <= n; i++) {
+    const w = mn[ax] + len * (0.03 + 0.94 * (i / n));
+    // centre of this slice
+    let u0 = Infinity;
+    let u1 = -Infinity;
+    let v0 = Infinity;
+    let v1 = -Infinity;
+    for (let t = 0; t < p.length; t += 9) {
+      const a = p[t + ax];
+      const b = p[t + 3 + ax];
+      const c = p[t + 6 + ax];
+      if (Math.min(a, b, c) > w || Math.max(a, b, c) < w) continue;
+      u0 = Math.min(u0, p[t + u], p[t + 3 + u], p[t + 6 + u]);
+      u1 = Math.max(u1, p[t + u], p[t + 3 + u], p[t + 6 + u]);
+      v0 = Math.min(v0, p[t + v], p[t + 3 + v], p[t + 6 + v]);
+      v1 = Math.max(v1, p[t + v], p[t + 3 + v], p[t + 6 + v]);
+    }
+    if (u0 > u1) {
+      hasPrev = false;
+      continue;
+    }
+    const ang = (i / per) * Math.PI * 2;
+    ray.direction.set(0, 0, 0).setComponent(u, -Math.cos(ang)).setComponent(v, -Math.sin(ang));
+    ray.origin.set(0, 0, 0).setComponent(ax, w).setComponent(u, (u0 + u1) / 2).setComponent(v, (v0 + v1) / 2).addScaledVector(ray.direction, -2);
+    let best = 2;
+    for (let t = 0; t < p.length; t += 9) {
+      if (Math.min(p[t + ax], p[t + 3 + ax], p[t + 6 + ax]) > w || Math.max(p[t + ax], p[t + 3 + ax], p[t + 6 + ax]) < w) continue;
+      _p.set(p[t], p[t + 1], p[t + 2]);
+      _s.set(p[t + 3], p[t + 4], p[t + 5]);
+      _v.set(p[t + 6], p[t + 7], p[t + 8]);
+      if (ray.intersectTriangle(_p, _s, _v, false, hit)) best = Math.min(best, hit.distanceTo(ray.origin));
+    }
+    if (best >= 2) {
+      hasPrev = false;
+      continue;
+    }
+    hit.copy(ray.origin).addScaledVector(ray.direction, best - bulbR * 0.35);
+    const step = hasPrev ? hit.distanceTo(prev) : 0;
+    if (hasPrev && step < 0.09 && step > 1e-4) {
+      _wm.compose(_p.addVectors(hit, prev).multiplyScalar(0.5), _q.setFromUnitVectors(_n.set(0, 0, 1), _s.subVectors(hit, prev).normalize()), _s.set(1, 1, step + 0.003));
+      push(cyl(bulbR * 0.26, bulbR * 0.26, 1, 3, true), () => _c.setHex(0x173a2e), 0, 0.75);
+    }
+    prev.copy(hit);
+    hasPrev = true;
+    if (++since >= 3) {
+      since = 0;
+      const hex = BULBS[bulbs % BULBS.length];
+      hit.addScaledVector(ray.direction, -bulbR * 0.75);
+      _wm.compose(hit, _q.setFromUnitVectors(_n.set(0, 1, 0), _s.copy(ray.direction).negate()), _s.set(1, 1.35, 1));
+      // hot white tip, saturated base
+      push(sph(bulbR, 6, 4), (ny) => _c.setHex(hex).lerp(_white, ny > 0.9 ? 0.75 : 0), ((bulbs * 3) % 8) / 8 + 0.0625, 0.25);
+      bulbs++;
+    }
+  }
+  return bulbs > 0 ? out : null;
+}
+
+const _wm = new THREE.Matrix4();
+const _white = new THREE.Color(0xffffff);
 
 // ---------------------------------------------------------------------------
 // Ink hull (welded, pre-displaced inverted hull)
@@ -1108,6 +1304,9 @@ const _e = new THREE.Euler();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _p = new THREE.Vector3();
+const _fa = new THREE.Vector3();
+const _fb = new THREE.Vector3();
+const _fn = new THREE.Vector3();
 
 export class Kit {
   /** Global scale applied to everything (design at comfortable numbers, then size the toy). */
@@ -1198,7 +1397,13 @@ export class Kit {
       const local: number[] = [];
       const wantHull = needHull && (part.o < 0 ? this.outline : part.o) > 0;
       tris += count / 3;
+      const perFace = skin === 'piernik' || skin === 'lampki'; // one projection per triangle: round icing dots stay round
       for (let t = 0; t < count; t += 3) {
+        if (perFace && key === 'skin') {
+          _fa.fromBufferAttribute(pos, t).applyMatrix4(m);
+          _fb.fromBufferAttribute(pos, t + 1).applyMatrix4(m).sub(_fa);
+          _fn.fromBufferAttribute(pos, t + 2).applyMatrix4(m).sub(_fa).cross(_fb);
+        }
         for (let c = 0; c < 3; c++) {
           const i = t + (flip ? (c === 1 ? 2 : c === 2 ? 1 : 0) : c);
           const lx = pos.getX(i);
@@ -1218,11 +1423,13 @@ export class Kit {
             if (skin === 'rainbow') {
               acc.uv.push(-_v.z * 1.5 + _v.y * 1.1 + _v.x * 0.5, 0.5);
             } else {
-              const ax = Math.abs(_n.x);
-              const ay = Math.abs(_n.y);
-              const az = Math.abs(_n.z);
-              const k = skin === 'gold' ? 4.2 : 3.4;
+              const pn = perFace ? _fn : _n;
+              const ax = Math.abs(pn.x) * (skin === 'piernik' ? 1.6 : 1); // bevels continue the squiggle of the side
+              const ay = Math.abs(pn.y);
+              const az = Math.abs(pn.z);
+              const k = skin === 'gold' ? 4.2 : skin === 'piernik' ? 4.8 : 3.4;
               if (ax >= ay && ax >= az) acc.uv.push(-_v.z * k, _v.y * k);
+              else if (ay >= az && skin === 'piernik') acc.uv.push(-_v.z * k, _v.x * k + 0.844); // one squiggle down the middle of the top
               else if (ay >= az) acc.uv.push(_v.x * k, -_v.z * k);
               else acc.uv.push(_v.x * k, _v.y * k);
             }
@@ -1265,6 +1472,14 @@ export class Kit {
       }
     }
 
+    if (skin === 'lampki') {
+      for (const nd of this.nodes) {
+        const body = accs.get(nd.name + '#skin');
+        const lights = body && windLights(body.pos, outlineScale < 1 ? 0.0085 : 0.0125);
+        if (lights) accs.set(nd.name + '#lights', lights);
+      }
+    }
+
     const order = ['atlas', 'skin', 'glowvc'];
     const nodes: TemplateNode[] = this.nodes.map((nd) => {
       const meshes: TemplateNode['meshes'] = [];
@@ -1281,6 +1496,7 @@ export class Kit {
         if (k === 'atlas') material = matAtlas();
         else if (k === 'skin') material = matSkin(skin);
         else if (k === 'glass') material = matGlass();
+        else if (k === 'lights') material = matLights();
         else if (k === 'glowvc') material = matGlowVC();
         else {
           const col = Number(k.slice(5));

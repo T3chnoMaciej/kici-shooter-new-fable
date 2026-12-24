@@ -40,6 +40,7 @@ import type {
   Vec3,
   WeaponId,
 } from '../shared/types';
+import type { Dish, XmasGain } from '../shared/xmas';
 import type { Profile, Settings } from './store';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -324,6 +325,7 @@ export type SfxId =
   // abilities
   | 'ab_nine_lives' | 'ab_belly_bounce' | 'ab_zoomies' | 'ab_red_dot' | 'ab_herring_rain' | 'ab_box' | 'ab_milk_bowl' | 'ab_ready'
   // meme stingers
+  | 'xmas_star' | 'xmas_bombka'
   | 'airhorn' | 'vine_boom' | 'sad_trombone' | 'bruh' | 'wow' | 'oiia' | 'happy' | 'chipi' | 'record_scratch' | 'tada' | 'rimshot' | 'fart';
 
 /** Pre-rendered voice lines (TTS, pitched per class). */
@@ -450,6 +452,14 @@ export interface HudFrame {
   visibleIds: Set<number>;
 }
 
+/** Christmas event part of the result page. */
+export interface XmasResult extends XmasGain {
+  /** Dishes (rewards) reached with this match. */
+  dishes: Dish[];
+  /** All bombki of the season so far. */
+  total: number;
+}
+
 export interface IHud {
   show(): void;
   hide(): void;
@@ -458,7 +468,7 @@ export interface IHud {
   /** Feed every game event through the HUD (kill feed, hit markers, announcements, chat, meme popups...). */
   onEvent(ev: GameEvent, view: WorldView): void;
   /** Match result arrived: show podium text, XP breakdown, level ups, unlocks, the moral, then the map vote. */
-  showResult(r: MatchResult, xp: { total: number; lines: { label: { pl: string; en: string }; xp: number }[]; levelBefore: number; levelAfter: number }, map: MapDef): void;
+  showResult(r: MatchResult, xp: { total: number; lines: { label: { pl: string; en: string }; xp: number }[]; levelBefore: number; levelAfter: number; xmas?: XmasResult }, map: MapDef): void;
   /** Open / close widgets driven by input.ts. */
   setScoreboard(open: boolean): void;
   openChat(): void;

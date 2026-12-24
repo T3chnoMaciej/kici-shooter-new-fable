@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { MAPS, MAP_IDS } from '../shared/maps';
 import { EMOTES, type ClassId, type Cosmetics, type EmoteId } from '../shared/types';
 import { CLASS_IDS } from '../shared/defs';
+import { xmasActive } from '../shared/xmas';
 import type { CatAnimInput, ICatModel, IMapScene } from './contracts';
 import type { Engine } from './engine';
 import { createCat } from './render/cat';
@@ -147,7 +148,7 @@ export class MenuBackdrop {
     for (let i = 0; i < n; i++) {
       const sp = map.spawns[Math.floor((i / n) * map.spawns.length)];
       const classId = CLASS_IDS[(i * 3 + 1) % CLASS_IDS.length];
-      const model = createCat(classId, { hat: 'none', skin: 'default', title: '' }, engine.quality);
+      const model = createCat(classId, { hat: !xmasActive() ? 'none' : i === 1 ? 'antlers' : 'santa', skin: 'default', title: '' }, engine.quality);
       model.root.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
       model.root.rotation.y = sp.yaw;
       engine.scene.add(model.root);

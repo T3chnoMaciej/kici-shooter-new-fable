@@ -99,9 +99,13 @@ export type HatId =
   | 'shades'
   | 'wizard'
   | 'crown'
-  | 'halo67';
+  | 'halo67'
+  // Christmas event (xmas.ts)
+  | 'santa'
+  | 'antlers'
+  | 'star';
 
-export type SkinId = 'default' | 'pastel' | 'cardboard' | 'gold' | 'rainbow';
+export type SkinId = 'default' | 'pastel' | 'cardboard' | 'gold' | 'rainbow' | 'piernik' | 'lampki';
 
 export interface Cosmetics {
   hat: HatId;

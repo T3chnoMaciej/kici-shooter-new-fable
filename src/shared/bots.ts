@@ -15,11 +15,12 @@ import { CLASSES, CLASS_IDS, WEAPONS } from './defs';
 import { Rng, angleDiff, clamp, hash32, wrapAngle } from './math';
 import { buildNavGraph } from './nav';
 import type { GameSim } from './sim';
-import { BOT_NAMES, botChat } from './texts';
+import { BOT_NAMES, XMAS_BOT_NAMES, botChat } from './texts';
 import type { BotChatSituation } from './texts';
 import { BTN, PF, PW, SLOT } from './types';
 import type { AbilityId, BotLevel, ClassId, Cosmetics, EmoteId, HatId, InputCmd, MapDef, MatchPhase, PickupKind, PlayerCore, SkinId, Vec3, WeaponDef, WeaponId } from './types';
 import { shotRecoil } from './weapon-step';
+import { xmasActive } from './xmas';
 
 /** Heavy thinking interval in ticks. */
 const THINK = 8;
@@ -323,10 +324,11 @@ export class BotManager implements IBotManager {
 
   private pickName(): string {
     const players = this.sim.getPlayers();
-    const n = BOT_NAMES.length;
+    const names = xmasActive() && this.rng.chance(0.4) ? XMAS_BOT_NAMES : BOT_NAMES;
+    const n = names.length;
     const start = this.rng.int(n > 0 ? n : 1);
     for (let k = 0; k < n; k++) {
-      const name = BOT_NAMES[(start + k) % n].slice(0, NAME_MAX_LEN);
+      const name = names[(start + k) % n].slice(0, NAME_MAX_LEN);
       let used = false;
       for (let i = 0; i < players.length; i++) {
         if (players[i].name === name) {
@@ -355,7 +357,13 @@ export class BotManager implements IBotManager {
 
   private pickCosmetics(): Cosmetics {
     const rng = this.rng;
-    return { hat: rng.chance(0.5) ? 'none' : HATS[rng.int(HATS.length)], skin: SKINS[rng.int(SKINS.length)], title: '' };
+    const c: Cosmetics = { hat: rng.chance(0.5) ? 'none' : HATS[rng.int(HATS.length)], skin: SKINS[rng.int(SKINS.length)], title: '' };
+    if (xmasActive()) {
+      const h = rng.next();
+      if (h < 0.55) c.hat = h < 0.05 ? 'star' : h < 0.31 ? 'santa' : 'antlers';
+      if (rng.chance(0.35)) c.skin = rng.chance(0.5) ? 'piernik' : 'lampki';
+    }
+    return c;
   }
 
   // -------------------------------------------------------------------------

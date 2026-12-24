@@ -7,6 +7,7 @@ import { MAP_IDS } from '../shared/maps';
 import { CLASS_IDS } from '../shared/defs';
 import { FRAG_LIMIT, MATCH_SECONDS, MAX_PLAYERS } from '../shared/constants';
 import { levelFromXp } from '../shared/progression';
+import { forceXmas } from '../shared/xmas';
 import type { ClassId, JoinInfo, LeaderboardEntry, RoomOptions } from '../shared/types';
 import { createAudio } from './audio/audio';
 import type { IGameClient, ILobby, OfflineSetup } from './contracts';
@@ -45,6 +46,7 @@ function boot(): void {
   let settings: Settings = loadSettings();
   let profile: Profile = loadProfile();
   if (params.get('lang') === 'pl' || params.get('lang') === 'en') settings.lang = params.get('lang') as 'pl' | 'en';
+  if (params.has('xmas')) forceXmas(params.get('xmas') !== '0');
   setLang(settings.lang);
   document.documentElement.lang = settings.lang;
 
@@ -206,7 +208,7 @@ function boot(): void {
   });
   hud.hide();
 
-  const touch = isTouch ? createTouch(document.querySelector<HTMLElement>('#hud-root .kh')!, { input, openChat: () => hud.openChat(), wheel: () => profile.wheel }) : null;
+  const touch = isTouch ? createTouch(document.querySelector<HTMLElement>('#hud-root .kh')!, { input, openChat: () => hud.openChat(), wheel: () => profile.wheel, aimStick: () => settings.aimStick }) : null;
 
   game = new Game({
     engine,

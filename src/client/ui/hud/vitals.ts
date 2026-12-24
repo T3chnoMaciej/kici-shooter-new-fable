@@ -5,7 +5,7 @@ import { CLASSES } from '../../../shared/defs';
 import { MAX_OVERHEAL, POWERUP_CHONK_S, POWERUP_MODE67_S, POWERUP_ZOOMIES_S } from '../../../shared/constants';
 import { t } from '../../i18n';
 import { add, h, ico, type HudCtx } from './dom';
-import { ICON_SHIELD, POWERUP_ICONS } from './icons';
+import { ICON_SHIELD, POWERUP_ICONS, SNOW_CAP } from './icons';
 
 const PW_IDS: PowerupId[] = ['zoomies', 'mode67', 'chonk'];
 const PW_MAX: Record<PowerupId, number> = { zoomies: POWERUP_ZOOMIES_S, mode67: POWERUP_MODE67_S, chonk: POWERUP_CHONK_S };
@@ -43,7 +43,7 @@ export function createVitals(_ctx: HudCtx): Vitals {
   add(glass, milk, cream, marks);
   add(bottle, glass, h('i', 'kh-bottle-neck'), h('i', 'kh-bottle-cap'));
   const over = h('span', 'kh-hp-over kh-off');
-  add(card, label, num, bottle, over);
+  add(card, label, num, bottle, ico(SNOW_CAP, 'kh-xsnow'), over);
 
   // armor tag
   const armor = h('div', 'kh-armor');

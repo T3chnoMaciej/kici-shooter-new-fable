@@ -29,6 +29,7 @@ import {
   type ScreenCtx,
   type ScreenId,
 } from './common';
+import { xmasCover } from './xmas';
 
 registerStrings({
   'm.play': { pl: 'Graj', en: 'Play' },
@@ -279,7 +280,14 @@ export function mainScreen(ctx: ScreenCtx): Screen {
     h('div', { class: 'ksm-spine-paw' }, svg(PAW)),
   );
   const face = h('div', { class: 'ksm-cover-face' }, hero, h('div', { class: 'ksm-cover-title' }, h('div', { class: 'ksm-logo-row' }, logo, badge), subtitle), top, navEl, stickers, foot);
-  const el = h('section', { class: 'ksm-screen ksm-main' }, h('div', { class: 'ksm-cover' }, spine, face));
+  const xmas = xmasCover(ctx, () => ctx.go('main'));
+  if (xmas) {
+    badge.append(xmas.hat);
+    stickers.removeAttribute('aria-hidden');
+    stickers.append(xmas.button);
+    hero.after(xmas.snow);
+  }
+  const el = h('section', { class: 'ksm-screen ksm-main' + (xmas ? ' is-xmas' : '') }, h('div', { class: 'ksm-cover' }, spine, face));
 
   return {
     el,
@@ -292,6 +300,7 @@ export function mainScreen(ctx: ScreenCtx): Screen {
     },
     dispose() {
       window.clearInterval(timer);
+      xmas?.stop();
       disposePreview?.();
       disposePreview = null;
     },

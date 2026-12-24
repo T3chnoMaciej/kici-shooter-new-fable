@@ -9,7 +9,7 @@ import type { CatColors, ClassId, HatId } from '../../shared/types';
 import { CLASSES } from '../../shared/defs';
 import type { Quality } from '../contracts';
 import { INK, PALETTE } from './toon';
-import { CatGeoBuilder, alongY, alongZ, luma, shade, trs, type BoneFn, type Ring } from './cat-geo';
+import { CatGeoBuilder, alongY, alongZ, luma, shade, trs, type BoneFn, type ColorFn, type Ring } from './cat-geo';
 
 // ---------------------------------------------------------------------------
 // Rig
@@ -467,7 +467,7 @@ function headBase(b: CatGeoBuilder, c: CatColors, headColor: number, q: Quality,
 // Cosmetic hats
 // ---------------------------------------------------------------------------
 
-const TOP_HATS: ReadonlySet<HatId> = new Set<HatId>(['party', 'propeller', 'bucket', 'box', 'wizard', 'crown']);
+const TOP_HATS: ReadonlySet<HatId> = new Set<HatId>(['party', 'propeller', 'bucket', 'box', 'wizard', 'crown', 'santa', 'antlers']);
 
 function bow(b: CatGeoBuilder, m: THREE.Matrix4, color: number, bone: number, size: number): void {
   for (const sgn of [1, -1]) {
@@ -495,6 +495,29 @@ function digit(b: CatGeoBuilder, m: THREE.Matrix4, segs: string, color: number, 
     const d = defs[s];
     b.add(new THREE.BoxGeometry(d[2] + t * 0.5, d[3] + t * 0.5, t), m.clone().multiply(trs(-d[0], d[1], 0)), { color, bone, outline: 0.5 });
   }
+}
+
+/** Tapering bent tube through [x, y, z, radius] points (floppy caps, antlers), capped by a small ball at the end. */
+function taper(b: CatGeoBuilder, m: THREE.Matrix4 | null, pts: [number, number, number, number][], seg: number, radial: number, color: number | ColorFn, bone: number, o: { mirrorX?: boolean } = {}): void {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  const g = new THREE.TubeGeometry(curve, seg, 1, radial, false);
+  const pos = g.getAttribute('position');
+  const c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    const u = curve.getUtoTmapping(i / seg, 0) * (pts.length - 1);
+    const k = Math.min(pts.length - 2, Math.floor(u));
+    const r = pts[k][3] + (pts[k + 1][3] - pts[k][3]) * (u - k);
+    curve.getPointAt(i / seg, c);
+    for (let j = 0; j <= radial; j++) {
+      const v = i * (radial + 1) + j;
+      pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * r, c.y + (pos.getY(v) - c.y) * r, c.z + (pos.getZ(v) - c.z) * r);
+    }
+  }
+  g.computeVertexNormals();
+  b.add(g, m, { color, bone, smooth: true, mirrorX: o.mirrorX });
+  const e = pts[pts.length - 1];
+  const em = trs(e[0], e[1], e[2]);
+  b.add(new THREE.SphereGeometry(e[3], radial, 5), m ? m.clone().multiply(em) : em, { color, bone, mirrorX: o.mirrorX });
 }
 
 function addHat(b: CatGeoBuilder, hat: HatId, classId: ClassId, q: Quality): void {
@@ -644,6 +667,79 @@ function addHat(b: CatGeoBuilder, hat: HatId, classId: ClassId, q: Quality): voi
       digit(b, trs(-0.048, y + 0.085, 0), 'abc', gold, B.hat);
       return;
     }
+    case 'santa': {
+      const cream = 0xfff6e3;
+      const m = trs(0, top - 0.055, 0.005, -0.08, 0, 0.1);
+      // the cap: tall, then it gives up and flops over the cat's left ear
+      taper(
+        b,
+        m,
+        [
+          [0, -0.03, 0, 0.222],
+          [0.005, 0.09, 0.005, 0.205],
+          [-0.02, 0.2, 0.012, 0.165],
+          [-0.095, 0.292, 0.01, 0.122],
+          [-0.205, 0.302, -0.01, 0.088],
+          [-0.305, 0.225, -0.03, 0.06],
+          [-0.352, 0.115, -0.045, 0.036],
+        ],
+        q === 'low' ? 9 : 14,
+        q === 'low' ? 8 : 12,
+        PALETTE.red,
+        H,
+      );
+      // fluffy rim: a lumpy torus
+      const rimSeg = q === 'low' ? 12 : 20;
+      const rim = new THREE.TorusGeometry(0.228, 0.056, q === 'low' ? 5 : 7, rimSeg);
+      const rp = rim.getAttribute('position');
+      for (let i = 0; i < rp.count; i++) {
+        const lump = 1 + ((i % (rimSeg + 1)) % 2 ? -0.035 : 0.035);
+        rp.setXYZ(i, rp.getX(i) * lump, rp.getY(i) * lump, rp.getZ(i) * (1 + (lump - 1) * 4));
+      }
+      b.add(rim, m.clone().multiply(trs(0, 0.005, 0, Math.PI / 2, 0, 0)), { color: cream, bone: H, smooth: true });
+      b.add(new THREE.IcosahedronGeometry(0.072, 1), m.clone().multiply(trs(-0.36, 0.065, -0.05)), { color: cream, bone: H, smooth: true });
+      return;
+    }
+    case 'antlers': {
+      const horn = 0xb98150;
+      const tip = 0xe9c595;
+      // headband from ear to ear
+      b.add(new THREE.TorusGeometry(1, 0.05, 4, q === 'low' ? 8 : 12, 1.24), trs(0, HEAD.cy, -0.01, 0, 0, Math.PI / 2 - 0.62, HEAD.rx * 1.01, HEAD.ry * 1.01, 0.7), { color: PALETTE.red, bone: H, outline: 0.7 });
+      const seg = q === 'low' ? 5 : 8;
+      const rad = q === 'low' ? 6 : 8;
+      const col: ColorFn = (_x, y, _z, out) => {
+        out.set(y > top + 0.285 ? tip : horn);
+      };
+      for (const left of [false, true]) {
+        const o = { mirrorX: left };
+        taper(b, null, [[0.105, top - 0.045, -0.01, 0.046], [0.128, top + 0.09, 0, 0.044], [0.185, top + 0.2, 0.005, 0.042], [0.232, top + 0.3, 0, 0.038], [0.226, top + 0.385, -0.01, 0.03]], seg, rad, col, H, o);
+        taper(b, null, [[0.14, top + 0.11, 0, 0.036], [0.095, top + 0.19, -0.02, 0.035], [0.082, top + 0.285, -0.03, 0.027]], seg - 2, rad, horn, H, o);
+        taper(b, null, [[0.2, top + 0.215, 0, 0.034], [0.285, top + 0.245, -0.01, 0.033], [0.335, top + 0.32, -0.02, 0.026]], seg - 2, rad, col, H, o);
+      }
+      // the red nose
+      const np = headPoint(0, -7.5, 1.03);
+      b.add(new THREE.SphereGeometry(0.05, 9, 7), trs(np.x, np.y, np.z), { color: PALETTE.red, bone: H, outline: 0.7 });
+      b.add(new THREE.SphereGeometry(0.013, 5, 4), trs(np.x + 0.017, np.y + 0.022, np.z - 0.04), { color: 0xffffff, bone: H, outline: 0 });
+      return;
+    }
+    case 'star': {
+      // a sphere whose silhouette is a star = a plump tree topper; floats like the halo
+      const y = HEAD_TOP + 0.275;
+      const g = new THREE.SphereGeometry(1, q === 'low' ? 20 : 40, q === 'low' ? 6 : 10).rotateX(Math.PI / 2);
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const k = 0.093 + 0.107 * Math.pow(0.5 + 0.5 * Math.cos(5 * (Math.atan2(p.getY(i), p.getX(i)) - Math.PI / 2)), 1.25);
+        p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * 0.075);
+      }
+      b.add(g, trs(0, y, 0), { color: 0xffd23f, bone: B.hat, smooth: true });
+      // it is a happy star
+      for (const sgn of [1, -1]) {
+        b.add(new THREE.SphereGeometry(1, 6, 5), trs(sgn * 0.034, y + 0.012, -0.071, 0, 0, 0, 0.0115, 0.016, 0.008), { color: INK, bone: B.hat, outline: 0 });
+        b.add(new THREE.SphereGeometry(1, 6, 4), trs(sgn * 0.06, y - 0.018, -0.06, 0, 0, 0, 0.015, 0.01, 0.008), { color: 0xff9a5c, bone: B.hat, outline: 0 });
+      }
+      b.add(new THREE.TorusGeometry(0.016, 0.0045, 4, 6, Math.PI), trs(0, y - 0.01, -0.075, 0, 0, Math.PI), { color: INK, bone: B.hat, outline: 0 });
+      return;
+    }
   }
 }
 
@@ -699,7 +795,7 @@ function buildCat(classId: ClassId, hat: HatId, q: Quality): THREE.BufferGeometr
       tail(b, rig, c.fur, c.fur2, null, limbSeg);
       headBase(b, c, c.fur, q, { whiskers: 'normal', tufts: true, nose: true });
       // yellow hair bow by the cat's right ear (replaced by the big cosmetic bow)
-      if (hat !== 'bow') bow(b, trs(0.2, HEAD.cy + 0.3, -0.13, 0.5, 0, -0.5), c.accent, B.head, 0.95);
+      if (hat !== 'bow' && hat !== 'santa') bow(b, trs(0.2, HEAD.cy + 0.3, -0.13, 0.5, 0, -0.5), c.accent, B.head, 0.95);
       break;
     }
     // -----------------------------------------------------------------------
@@ -1000,7 +1096,7 @@ function buildCat(classId: ClassId, hat: HatId, q: Quality): THREE.BufferGeometr
       tail(b, rig, c.fur, c.fur2, null, limbSeg);
       headBase(b, c, c.fur, q, { whiskers: 'normal', tufts: true, nose: true });
       // hair bun (hidden under big hats)
-      if (hat !== 'bucket' && hat !== 'box' && hat !== 'wizard' && hat !== 'propeller') {
+      if (hat !== 'bucket' && hat !== 'box' && hat !== 'wizard' && hat !== 'propeller' && hat !== 'santa') {
         b.add(new THREE.SphereGeometry(0.105, 8, 6), trs(0, HEAD_TOP + 0.015, 0.14), { color: 0xf4f1ec, bone: B.head });
         b.add(new THREE.TorusGeometry(0.075, 0.02, 4, 8), trs(0, HEAD_TOP - 0.035, 0.115, Math.PI / 2 - 0.75, 0, 0), { color: c.outfit, bone: B.head, outline: 0.5 });
       }
