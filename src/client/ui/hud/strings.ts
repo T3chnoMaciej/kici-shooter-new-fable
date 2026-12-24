@@ -18,6 +18,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
 
   // weapon
   'hud.reload': { pl: 'PRZEŁADUJ [{0}]', en: 'RELOAD [{0}]' },
+  'hud.nextcat': { pl: 'Po odrodzeniu: {0}', en: 'After respawn: {0}' },
   'hud.reload.touch': { pl: 'PRZEŁADUJ', en: 'RELOAD' },
   'hud.reloading': { pl: 'Kot ładuje. Kot jest zajęty.', en: 'Cat reloads. Cat is busy.' },
   'hud.noammo': { pl: 'PUSTO. Zmień zabawkę.', en: 'EMPTY. Pick another toy.' },

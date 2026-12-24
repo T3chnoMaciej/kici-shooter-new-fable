@@ -63,7 +63,7 @@ html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
   left: var(--el);
   top: var(--et);
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 .kt-bar .kt-btn {
   position: relative;
@@ -259,8 +259,7 @@ html.is-touch .kh-ab-ico {
 html.is-touch .kh-kf {
   right: var(--er);
   top: var(--et);
-  --u: 0.7px;
-  width: 30vw;
+  --u: 0.62px;  width: 30vw;
 }
 html.is-touch .kh-mi {
   top: var(--et);

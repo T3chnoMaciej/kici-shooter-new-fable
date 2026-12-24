@@ -1820,6 +1820,26 @@ describe('sim: spawning', () => {
     expect(sim.selfNet(a)!.nextClass).toBe('zmyk');
   });
 
+  it('swaps the class at once right after a respawn, until the cat moves or gets hurt', () => {
+    const { sim, a, b } = duel();
+    weaken(sim, b);
+    tap(sim, a, bodyOf(sim, b));
+    input(sim, b);
+    step(sim, RESPAWN_SECONDS * TICK_RATE + 5);
+    expect(sim.getPlayer(b)!.alive).toBe(true);
+    const pos = { ...sim.getPlayer(b)!.core.pos };
+    sim.setClass(b, 'babel');
+    expect(sim.getPlayer(b)!.core.classId).toBe('babel');
+    expect(sim.getPlayer(b)!.hp).toBe(CLASSES.babel.hp);
+    expect(sim.getPlayer(b)!.core.pos).toEqual(pos);
+    expect(sim.getPlayer(b)!.core.frozen).toBe(false);
+    input(sim, b, { moveZ: 1 });
+    step(sim, 2);
+    sim.setClass(b, 'zmyk');
+    expect(sim.getPlayer(b)!.core.classId).toBe('babel');
+    expect(sim.selfNet(b)!.nextClass).toBe('zmyk');
+  });
+
   it('respawns far away from living enemies', () => {
     const sim = mk();
     const a = join(sim, 'psotka', 'A');

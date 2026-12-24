@@ -54,6 +54,7 @@ const ICONS: Record<string, string> = {
   reload: svg('<path d="M38 24a14 14 0 1 1-5-10.7"/><path d="M35 5v10H25" fill="none"/>'),
   scope: svg('<circle cx="21" cy="21" r="13" fill="#fffaf0"/><path d="m31 31 11 11M21 14v14M14 21h14"/>'),
   spin: svg('<circle cx="24" cy="24" r="16" fill="#fffaf0"/><path d="M12 18c8-6 16-6 24 0M9 26c10-7 20-7 30 0M13 35c8-5 14-5 22 0"/>'),
+  cats: svg('<path d="M10 40V9l9 7h10l9-7v31q-14 6-28 0z" fill="#ffa23c"/><path d="M18 25v2M30 25v2M20 33q4 3 8 0"/>'),
   pause: svg('<path d="M17 11v26M31 11v26" stroke-width="8"/>'),
   scoreboard: svg('<path d="M8 40V26h10v14M18 40V10h12v30M30 40V20h10v20" fill="#ffd23f"/><path d="M5 40h38"/>'),
   chat: svg('<path d="M7 9h34v23H23l-10 9v-9H7z" fill="#fffaf0"/><path d="M15 20h.1M24 20h.1M33 20h.1" stroke-width="6"/>'),
@@ -96,7 +97,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     return b;
   };
   const bar = div('kt-bar', root);
-  for (const id of ['pause', 'scoreboard', 'chat', 'emoteWheel', 'camera']) btn(bar, id);
+  for (const id of ['pause', 'cats', 'scoreboard', 'chat', 'emoteWheel', 'camera']) btn(bar, id);
   btn(bar, 'emote67', '<b>67</b>');
   const stick = div('kt-stick', root);
   const knob = div('kt-knob', stick);

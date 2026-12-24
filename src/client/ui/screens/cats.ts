@@ -13,7 +13,7 @@ import { BAUBLE, bombkiText, dishFor, wantDish } from './xmas';
 registerStrings({
   'k.title': { pl: 'Koty', en: 'Cats' },
   'k.narr': { pl: 'Tu mieszka siedem kotków. Każdy kotek ma swoją zabawkę. Zabawki są groźne.', en: 'Seven kitties live here. Each kitty has a toy. The toys are dangerous.' },
-  'k.narr.match': { pl: 'Nowy kotek wejdzie do gry po następnym odrodzeniu.', en: 'The new kitty joins the game after your next respawn.' },
+  'k.narr.match': { pl: 'Nowy kotek wejdzie po odrodzeniu. Świeżo odrodzony wchodzi od razu.', en: 'The new kitty joins after your next respawn. Right after a respawn it joins at once.' },
   'k.tab.cat': { pl: 'Kotek', en: 'Kitty' },
   'k.tab.hats': { pl: 'Czapki', en: 'Hats' },
   'k.tab.skins': { pl: 'Skórki', en: 'Skins' },

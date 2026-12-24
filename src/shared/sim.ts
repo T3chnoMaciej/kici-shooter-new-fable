@@ -274,6 +274,8 @@ export class SimPlayer implements SimPlayerView {
   // timers (ticks)
   respawnT = 0;
   spawnProtT = 0;
+  /** Has not moved, pressed anything or been hit since the spawn: may still swap the class in place. */
+  untouched = false;
   dance67T = 0;
   zoomiesT = 0;
   mode67T = 0;
@@ -515,8 +517,8 @@ export class GameSim implements IGameSim {
     const p = this.byId[id];
     if (!p || !isClassId(classId)) return;
     p.nextClass = classId;
-    if (this.phase === 'warmup' && p.alive && p.core.classId !== classId) {
-      // still on the starting line: swap the cat in place
+    if ((this.phase === 'warmup' || (this.phase === 'live' && p.untouched)) && p.alive && p.core.classId !== classId) {
+      // still on the starting line (or picking a cat right after a respawn): swap the cat in place
       const c = p.core;
       const x = c.pos.x;
       const y = c.pos.y;
@@ -529,7 +531,7 @@ export class GameSim implements IGameSim {
       c.pos.z = z;
       c.yaw = yaw;
       c.pitch = pitch;
-      c.frozen = true;
+      c.frozen = this.phase !== 'live';
       c.lastButtons = p.cmd.buttons;
       p.hp = CLASSES[classId].hp;
       p.armor = CLASSES[classId].armor;
@@ -680,6 +682,7 @@ export class GameSim implements IGameSim {
     }
 
     if (live) {
+      if (p.cmd.moveX !== 0 || p.cmd.moveZ !== 0 || p.cmd.buttons !== 0) p.untouched = false;
       if (p.spawnProtT > 0) p.spawnProtT--;
       if (p.dance67T > 0) p.dance67T--;
       if (p.poopedT > 0) p.poopedT--;
@@ -768,6 +771,7 @@ export class GameSim implements IGameSim {
     p.hp = cls.hp;
     p.armor = cls.armor;
     p.alive = true;
+    p.untouched = true;
     p.respawnT = 0;
     p.spawnProtT = SPAWN_PROT_TICKS;
     p.dance67T = 0;
@@ -1153,6 +1157,7 @@ export class GameSim implements IGameSim {
     const dealt = hpDmg < victim.hp ? hpDmg : victim.hp;
     victim.hp -= hpDmg;
     victim.lastDamageTick = this.tick;
+    victim.untouched = false;
     if (foreign) {
       victim.lastAttackerId = attacker.id;
       victim.lastAttackTick = this.tick;

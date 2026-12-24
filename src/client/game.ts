@@ -90,6 +90,8 @@ export class Game {
   private readonly visibleIds = new Set<number>();
   private visCursor = 0;
   private overlayOpen = false;
+  /** Class last asked for: picks are sent while the cats screen is still open, a respawn does not wait. */
+  private askedClass = '';
   private lockLostAt = -10;
   private shake = 0;
   private heat = 0;
@@ -329,8 +331,10 @@ export class Game {
     if (!this.client) return;
     this.overlayOpen = true;
     this.d.input.unlock();
+    this.askedClass = this.d.getProfile().classId;
     this.d.menus.openCats((changed) => {
       this.overlayOpen = false;
+      this.askedClass = '';
       const c = this.client;
       if (!c) return;
       if (changed) {
@@ -380,6 +384,10 @@ export class Game {
     input.enabled = !this.paused && !this.overlayOpen && !hud.capturesInput && !this.wheelOpen && !inMatchUi;
     if (inMatchUi && input.locked) input.unlock();
     this.d.touch?.update(view);
+    if (this.overlayOpen && this.askedClass) {
+      const want = this.d.getProfile().classId;
+      if (want !== this.askedClass) c.setClass((this.askedClass = want));
+    }
     const local0 = view.local;
     input.zoomed = !!local0?.core.zoom;
     if (local0 && local0.alive) {

@@ -1,9 +1,9 @@
 /** Kici-Shooter 67 HUD - vitals (milk bottle HP, cardboard armor) + powerup pills. Bottom left. */
 import type { LocalView } from '../../contracts';
-import type { PowerupId } from '../../../shared/types';
+import type { ClassId, PowerupId } from '../../../shared/types';
 import { CLASSES } from '../../../shared/defs';
 import { MAX_OVERHEAL, POWERUP_CHONK_S, POWERUP_MODE67_S, POWERUP_ZOOMIES_S } from '../../../shared/constants';
-import { t } from '../../i18n';
+import { t, tr } from '../../i18n';
 import { add, h, ico, type HudCtx } from './dom';
 import { ICON_SHIELD, POWERUP_ICONS, SNOW_CAP } from './icons';
 
@@ -30,6 +30,11 @@ export function createVitals(_ctx: HudCtx): Vitals {
     pwRow.appendChild(pill);
     return { id, pill, name, sec, bar, lastSec: -1, lastBar: -1, on: false, max: PW_MAX[id] };
   });
+
+  // the cat picked for the next life
+  const next = h('div', 'kh-pw kh-next kh-off');
+  let lastNext: ClassId | '' = '';
+  pwRow.appendChild(next);
 
   // hp card
   const card = h('div', 'kh-hp');
@@ -63,6 +68,8 @@ export function createVitals(_ctx: HudCtx): Vitals {
 
   function relabel(): void {
     label.textContent = t('hud.hp');
+    lastNext = '';
+    next.classList.add('kh-off');
     over.textContent = t('hud.overheal');
     for (const p of pws) p.name.textContent = t('hud.pw.' + p.id);
   }
@@ -70,6 +77,12 @@ export function createVitals(_ctx: HudCtx): Vitals {
 
   function update(local: LocalView | null): void {
     if (!local) return;
+    const nx = local.nextClass !== local.core.classId ? local.nextClass : '';
+    if (nx !== lastNext) {
+      lastNext = nx;
+      next.classList.toggle('kh-off', !nx);
+      if (nx) next.textContent = t('hud.nextcat', tr(CLASSES[nx].name));
+    }
     const hp = local.alive ? Math.max(0, Math.ceil(local.hp)) : 0;
     const max = CLASSES[local.core.classId].hp;
     if (hp !== lastHp) {
