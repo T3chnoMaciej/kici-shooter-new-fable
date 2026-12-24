@@ -48,3 +48,8 @@ npm run build && npm start     # then http://<your-ip>:6767 on a phone in the sa
 - On a computer: browser dev tools, device 874x402 with touch, or add `?touch=1` to the address.
 - The build Vercel makes: `VITE_KICI_SERVER=wss://kici-shooter-67.onrender.com/ws npx vite build --outDir /tmp/kici-vercel`.
 - Check on a real iPhone: both rotations, login, sound after the first tap, a match against bots, a match online.
+
+## Phone and computer on one account
+
+`src/client/net/profile-sync.ts` reads the account copy before saving and adds only what was earned on this
+device since the last common version, so playing on two devices adds up instead of overwriting.

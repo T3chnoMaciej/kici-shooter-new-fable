@@ -109,6 +109,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   let altToggle = false;
   let altShown = '';
   let lastWeapon = '';
+  let lastPhase = '';
 
   const setCrouch = (on: boolean): void => {
     input.setVirtual('crouch', on);
@@ -174,6 +175,8 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     'touchstart',
     (e) => {
       reconcile(e.touches);
+      const wasBoard = input.isDown('scoreboard');
+      input.setVirtual('scoreboard', false); // any tap closes the board
       for (const t of Array.from(e.changedTouches)) {
         const target = t.target as HTMLElement;
         const b = target.closest<HTMLElement>('[data-kt]');
@@ -182,8 +185,6 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
         // touching the world with the keyboard up puts the keyboard away
         if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
         const f: Finger = { role: 'none', action: null, el: b, tap: '', x: t.clientX, y: t.clientY, t: e.timeStamp };
-        const wasBoard = input.isDown('scoreboard');
-        input.setVirtual('scoreboard', false); // any tap closes the board
         if (b) {
           b.classList.add('is-down');
           if (!(wasBoard && b.dataset.kt === 'scoreboard')) pressButton(b.dataset.kt!, f);
@@ -231,9 +232,22 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   hud.addEventListener('touchend', onEnd, { passive: false });
   hud.addEventListener('touchcancel', onEnd, { passive: false });
 
+  const release = (): void => {
+    for (const [id, f] of fingers) lift(id, f, true);
+    input.releaseVirtual();
+    setCrouch(false);
+    setAlt(false);
+  };
+
   return {
     update(view: WorldView): void {
       const local = view.local;
+      // nothing latched may outlive its moment: the wheel dies with the cat, the board with the match
+      if (!local?.alive) input.setVirtual('emoteWheel', false);
+      if (view.match.phase !== lastPhase) {
+        lastPhase = view.match.phase;
+        if (lastPhase === 'end') release();
+      }
       const core = local?.core;
       const wid = local?.alive && core ? ((core.weapons[core.switchTo >= 0 ? core.switchTo : core.weapon] ?? '') as WeaponId | '') : '';
       if (wid !== lastWeapon) {
@@ -251,11 +265,6 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
         if (!wid) setCrouch(false);
       }
     },
-    release(): void {
-      for (const [id, f] of fingers) lift(id, f, true);
-      input.releaseVirtual();
-      setCrouch(false);
-      setAlt(false);
-    },
+    release,
   };
 }

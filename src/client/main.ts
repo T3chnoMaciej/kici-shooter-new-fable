@@ -15,6 +15,7 @@ import { Game } from './game';
 import { registerStrings, setLang, t } from './i18n';
 import { Input } from './input';
 import { httpBase, loadToken, syncProfile } from './net/auth';
+import { createProfileSync } from './net/profile-sync';
 import { connectOnline, createOfflineClient } from './net/game-client';
 import { defaultServerUrl, isTouch } from './platform';
 import { MenuBackdrop, mountCatPreview } from './preview';
@@ -132,29 +133,23 @@ function boot(): void {
   // --- account progress: the account server keeps the profile, this device keeps a working copy ----
   const accountBase = httpBase(defaultServerUrl());
   let pushTimer = 0;
+  const sync = createProfileSync({
+    session: () => loadToken(accountBase),
+    request: (token, p) => syncProfile(accountBase, token, p),
+    profile: () => profile,
+    changed: () => {
+      saveProfile(profile);
+      window.dispatchEvent(new Event('kici-profile'));
+    },
+  });
   const pushProfile = (): void => {
-    const sess = loadToken(accountBase);
-    if (!sess) return;
     window.clearTimeout(pushTimer);
-    pushTimer = window.setTimeout(() => void syncProfile(accountBase, sess.token, profile), 1500);
+    pushTimer = window.setTimeout(() => void sync(), 1500);
   };
-  const pullProfile = async (): Promise<void> => {
-    const sess = loadToken(accountBase);
-    if (!sess) return;
-    const r = await syncProfile(accountBase, sess.token);
-    if (!r) return;
-    const remote = r.profile as Partial<Profile> | null;
-    // ponytail: whole copy with more xp wins (offline progress beats an older server copy), no per-field merge
-    if (remote && typeof remote.xp === 'number' && remote.xp >= profile.xp) {
-      profile = { ...profile, ...remote, stats: { ...profile.stats, ...(remote.stats ?? {}) }, cosmetics: { ...profile.cosmetics, ...(remote.cosmetics ?? {}) } };
-    }
-    profile.name = r.name; // the account owns the nick
-    saveProfile(profile);
-    pushProfile();
-    window.dispatchEvent(new Event('kici-profile'));
-  };
-  window.addEventListener('kici-auth', () => void pullProfile());
-  void pullProfile();
+  window.addEventListener('kici-auth', () => void sync());
+  // back from the background: another device may have played in the meantime
+  document.addEventListener('visibilitychange', () => document.hidden || void sync());
+  void sync();
 
   const menus = createMenus(document.getElementById('menu-root')!, {
     audio,

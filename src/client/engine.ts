@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { IViewModel, Quality } from './contracts';
+import { isTouch } from './platform';
 import type { Settings } from './store';
 import { setOutlinesEnabled } from './render/toon';
 
@@ -98,6 +99,7 @@ export class Engine {
       this.frames = 0;
       this.fpsTimer = 0;
       if (this.softwareGl) return; // headless / software GL: do not chase frame rate
+      if (isTouch && this.fps >= 28 && this.fps <= 32) return; // iOS Low Power Mode caps at 30: fewer pixels would not help
       if (this.fps < 48) {
         this.slowTime += 0.5;
         this.fastTime = 0;

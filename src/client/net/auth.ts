@@ -135,7 +135,7 @@ export function clearToken(base: string): void {
  */
 export async function syncProfile(base: string, token: string, profile?: unknown): Promise<{ name: string; profile: unknown } | null> {
   try {
-    const r = await fetchJson(base + '/api/auth/profile', POST_TIMEOUT_MS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile ? { token, profile } : { token }) });
+    const r = await fetchJson(base + '/api/auth/profile', WAKE_TIMEOUT_MS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile ? { token, profile } : { token }) });
     const d = r.data as { name?: unknown; profile?: unknown } | null;
     return r.ok && d && typeof d.name === 'string' ? { name: d.name, profile: d.profile ?? null } : null;
   } catch {
