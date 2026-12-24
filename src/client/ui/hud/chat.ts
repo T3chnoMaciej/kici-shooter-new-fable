@@ -3,6 +3,7 @@ import { EMOTES, type ClassId, type EmoteId, type L10n } from '../../../shared/t
 import { CHAT_MAX_LEN } from '../../../shared/constants';
 import { EMOTE_NAMES } from '../../../shared/progression';
 import { t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import { add, classInk, h, ico, type HudCtx } from './dom';
 import { EMOTE_ICONS } from './icons';
 
@@ -47,6 +48,7 @@ export function createChat(ctx: HudCtx): Chat {
   input.maxLength = CHAT_MAX_LEN;
   input.autocomplete = 'off';
   input.spellcheck = false;
+  input.enterKeyHint = 'send';
   const hint = h('span', 'kh-chat-hint');
   add(box, label, input, hint);
   add(el, log, box);
@@ -59,7 +61,7 @@ export function createChat(ctx: HudCtx): Chat {
   function relabel(): void {
     label.textContent = t('hud.chat.label');
     input.placeholder = t('hud.chat.placeholder');
-    hint.textContent = t('hud.chat.hint');
+    hint.textContent = isTouch ? '' : t('hud.chat.hint');
     for (const l of lines) if (l.l10n) l.txt.textContent = tr(l.l10n);
   }
   relabel();
@@ -226,7 +228,7 @@ export function createEmoteWheel(ctx: HudCtx): EmoteWheel {
 
   function relabel(): void {
     hubTitle.textContent = t('hud.emote.title');
-    hubHint.textContent = t('hud.emote.hint');
+    hubHint.textContent = t(isTouch ? 'hud.emote.hint.touch' : 'hud.emote.hint');
     for (let i = 0; i < 8; i++) if (slots[i].id) slots[i].name.textContent = tr(EMOTE_NAMES[slots[i].id as EmoteId]);
   }
 

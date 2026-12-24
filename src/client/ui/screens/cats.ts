@@ -3,6 +3,7 @@ import { CLASSES, CLASS_IDS, WEAPONS } from '../../../shared/defs';
 import { EMOTE_NAMES, HAT_NAMES, SKIN_NAMES, TITLES, UNLOCKS, isUnlocked, type UnlockKind } from '../../../shared/progression';
 import { EMOTES, type ClassId, type EmoteId, type HatId, type SkinId } from '../../../shared/types';
 import { registerStrings, t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import { CHECK, PADLOCK, PAW, STAR, STAR_EMPTY, add, classHead, clamp, clear, h, hex, mountPreview, pageFrame, svg, tabBar, type Screen, type ScreenCtx } from './common';
 import { keyName } from './keys';
 import { select } from './play';
@@ -22,6 +23,7 @@ registerStrings({
   'k.speed': { pl: 'Szybkość', en: 'Speed' },
   'k.weapon': { pl: 'Ulubiona zabawka', en: 'Favourite toy' },
   'k.ability': { pl: 'Kocia zdolność [{0}] - co {1} s', en: 'Cat ability [{0}] - every {1} s' },
+  'k.ability.touch': { pl: 'Kocia zdolność - co {0} s', en: 'Cat ability - every {0} s' },
   'k.passive': { pl: 'Zawsze', en: 'Always' },
   'k.locked': { pl: 'Odblokujesz na poziomie {0}', en: 'Unlocks at level {0}' },
   'k.notitle': { pl: 'Bez tytułu', en: 'No title' },
@@ -31,6 +33,7 @@ registerStrings({
   'k.skins.h': { pl: 'Skórka nie zmienia obrażeń. Zmienia wszystko inne.', en: 'A skin does not change the damage. It changes everything else.' },
   'k.titles.h': { pl: 'Tytuł widać w tabeli. Inne koty zazdroszczą.', en: 'The title shows on the scoreboard. Other cats get jealous.' },
   'k.wheel.h': { pl: 'Przytrzymaj [{0}], żeby otworzyć koło. Kliknij pole, potem wybierz taniec.', en: 'Hold [{0}] to open the wheel. Click a slot, then pick an emote.' },
+  'k.wheel.h.touch': { pl: 'W grze koło otwiera guzik z tańcem. Stuknij pole, potem wybierz taniec.', en: 'In the game the dance button opens the wheel. Tap a slot, then pick an emote.' },
   'k.wheel.pick': { pl: 'Pole {0} tańczy:', en: 'Slot {0} dances:' },
 });
 
@@ -164,7 +167,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
           'div',
           { class: 'ksm-kblocks' },
           block(t('k.weapon'), tr(w.name), tr(w.desc), 'var(--orange)', 'ksm-kblock-wide'),
-          block(t('k.ability', abilityKey, c.ability.cooldownS), tr(c.ability.name), tr(c.ability.desc), 'var(--purple)'),
+          block(isTouch ? t('k.ability.touch', c.ability.cooldownS) : t('k.ability', abilityKey, c.ability.cooldownS), tr(c.ability.name), tr(c.ability.desc), 'var(--purple)'),
           block(t('k.passive'), tr(c.passive), '', 'var(--green)', 'ksm-kblock-passive'),
         ),
       ),
@@ -241,7 +244,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
       h(
         'div',
         { class: 'ksm-wheel-wrap' },
-        h('div', { class: 'ksm-wheel-col' }, ring, h('p', { class: 'ksm-items-hint ksm-book', text: t('k.wheel.h', keyName(deps.getSettings().bindings.emoteWheel?.[0])) })),
+        h('div', { class: 'ksm-wheel-col' }, ring, h('p', { class: 'ksm-items-hint ksm-book', text: isTouch ? t('k.wheel.h.touch') : t('k.wheel.h', keyName(deps.getSettings().bindings.emoteWheel?.[0])) })),
         h('div', { class: 'ksm-wheel-col ksm-wheel-picks' }, h('span', { class: 'ksm-label', text: t('k.wheel.pick', slot + 1) }), picks),
       ),
     );

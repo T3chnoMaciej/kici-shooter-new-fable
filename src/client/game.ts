@@ -18,7 +18,9 @@ import { createEntityRenderer } from './render/entities';
 import { buildMapScene } from './render/map-scene';
 import { releaseOutlines } from './render/toon';
 import { createViewModel } from './render/weapons';
+import { isTouch } from './platform';
 import type { Profile, Settings } from './store';
+import type { TouchControls } from './touch';
 
 export interface GameDeps {
   engine: Engine;
@@ -26,6 +28,8 @@ export interface GameDeps {
   hud: IHud;
   menus: IMenus;
   input: Input;
+  /** On-screen controls (phones only). */
+  touch: TouchControls | null;
   getSettings(): Settings;
   getProfile(): Profile;
   saveProfile(p: Profile): void;
@@ -148,6 +152,8 @@ export class Game {
       if (ph === 'end' || ph === 'vote') return;
       if (!Input.isUiTarget(e)) this.d.input.lock();
     });
+    // no pointer lock to lose on a phone: leaving the app is the "Esc"
+    if (isTouch) document.addEventListener('visibilitychange', () => document.hidden && this.interrupt());
     deps.engine.onQualityChanged = () => {
       if (this.client && this.built) this.buildMap(this.client.view.map);
     };
@@ -264,6 +270,7 @@ export class Game {
     hud.setPaused(false);
     hud.hide();
     input.enabled = false;
+    this.d.touch?.release();
     input.unlock();
   }
 
@@ -292,8 +299,17 @@ export class Game {
     if (!this.client) return;
     this.paused = p;
     this.d.hud.setPaused(p);
-    if (p) this.d.input.unlock();
-    else this.d.input.lock();
+    if (p) {
+      this.d.touch?.release();
+      this.d.input.unlock();
+    } else this.d.input.lock();
+  }
+
+  /** Phone only: app sent to the background or turned upright. */
+  interrupt(): void {
+    this.d.touch?.release();
+    const ph = this.matchPhase();
+    if (this.client && !this.paused && !this.overlayOpen && (ph === 'live' || ph === 'warmup')) this.setPaused(true);
   }
 
   openSettings(): void {
@@ -359,6 +375,7 @@ export class Game {
     }
     input.enabled = !this.paused && !this.overlayOpen && !hud.capturesInput && !this.wheelOpen && !inMatchUi;
     if (inMatchUi && input.locked) input.unlock();
+    this.d.touch?.update(view);
     const local0 = view.local;
     input.zoomed = !!local0?.core.zoom;
     if (local0 && local0.alive) {

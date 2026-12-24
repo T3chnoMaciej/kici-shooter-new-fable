@@ -5,6 +5,7 @@ import { ABILITIES, CLASSES, WEAPONS } from '../../../shared/defs';
 import { RESPAWN_SECONDS } from '../../../shared/constants';
 import { LOADING_TIPS, deathLine, pick } from '../../../shared/texts';
 import { registerStrings, t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import { add, bindLabel, button, classInk, classOf, fmtTime, h, ico, nameOf, type HudCtx } from './dom';
 import { catFace, causeIcon, ICON_CLOCK } from './icons';
 
@@ -409,7 +410,7 @@ export function createDeath(ctx: HudCtx): DeathScreen {
     const key = ctx.settings.bindings.cats?.[0] ?? '';
     if (key !== lastCatsKey) {
       lastCatsKey = key;
-      cats.textContent = t('hud.death.cats', bindLabel(ctx.settings, 'cats'));
+      cats.textContent = isTouch ? t('hud.death.cats.touch') : t('hud.death.cats', bindLabel(ctx.settings, 'cats'));
     }
     if (!selfKill) {
       const k = view.players.get(cur.by);

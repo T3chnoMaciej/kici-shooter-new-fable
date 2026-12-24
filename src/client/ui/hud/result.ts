@@ -9,6 +9,7 @@ import { MAPS, MAP_IDS } from '../../../shared/maps/index';
 import { MAX_LEVEL, levelFromXp, rankForLevel, unlocksAtLevel } from '../../../shared/progression';
 import { WIN_LINES, pick } from '../../../shared/texts';
 import { registerStrings, t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import { add, anim, button, classInk, fmtTime, h, hex, ico, type HudCtx } from './dom';
 import { ICON_CLOCK, ICON_PAW, catFace, medal, skyDoodle } from './icons';
 
@@ -328,7 +329,7 @@ export function createResult(ctx: HudCtx, isTyping: () => boolean): ResultScreen
     if (m.nextMap !== lastNext) {
       if (m.nextMap !== '' && lastNext === '') ctx.audio.play('ui_page');
       lastNext = m.nextMap;
-      voteFoot.textContent = m.nextMap ? t('hud.vote.done') : t('hud.vote.hint');
+      voteFoot.textContent = m.nextMap ? t('hud.vote.done') : t(isTouch ? 'hud.vote.hint.touch' : 'hud.vote.hint');
     }
     const sec = Math.max(0, Math.ceil(m.timeLeft));
     if (sec !== lastVoteSec) {

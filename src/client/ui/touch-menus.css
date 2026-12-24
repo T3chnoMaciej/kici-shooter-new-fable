@@ -1,0 +1,718 @@
+/* Kici-Shooter 67 - phone layout of the menus. Every rule is scoped to html.is-touch: desktop is untouched. */
+html.is-touch .ksm {
+  --u: clamp(9px, min(1.15vw, 2.5vh), 16px);
+  --tap: 40px;
+  --kb: 0px;
+  /* page margins: the paper stays off the Dynamic Island and the home indicator */
+  --ml: max(var(--sal), 12px);
+  --mr: max(var(--sar), 14px);
+  --mt: max(var(--sat), 8px);
+  --mb: max(var(--sab), 14px);
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+html.is-touch .ksm :is(.ksm-scroll, .ksm-play-opts, .ksm-maps, .ksm-hart, .ksm-prog-left, .ksm-prog-right, .ksm-classes, .ksm-form, .ksm-connect, .ksm-lstory) {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+html.is-touch .ksm ::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ no sticky hover after a tap */
+html.is-touch .ksm-btn:hover:not(:active),
+html.is-touch .ksm-nav-grid .ksm-nav-small:hover:not(:active) {
+  transform: none;
+  filter: none;
+}
+html.is-touch .ksm-btn[disabled]:hover {
+  filter: grayscale(0.9);
+}
+html.is-touch :is(.ksm-seg-btn, .ksm-mapcard, .ksm-classbtn, .ksm-item:not(.is-locked)):hover:not([aria-checked='true']) {
+  transform: none;
+  background: #fff;
+}
+html.is-touch .ksm-item.is-locked:hover {
+  transform: none;
+  background: repeating-linear-gradient(-45deg, #f1ecf4 0 0.6em, #e6dfec 0.6em 1.2em);
+}
+html.is-touch .ksm-tab:hover:not([aria-selected='true']) {
+  transform: translateY(calc(var(--u) * 0.3));
+  color: var(--ink-soft);
+}
+html.is-touch .ksm-room:hover {
+  transform: none;
+}
+html.is-touch .ksm-room:not(.is-full):hover,
+html.is-touch .ksm-wheel-slot:hover:not([aria-pressed='true']) {
+  background: #fff;
+}
+html.is-touch .ksm-lang-btn:hover:not([aria-pressed='true']) {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------ page frame + widgets */
+html.is-touch .ksm-page {
+  padding: var(--mt) var(--mr) max(var(--mb), var(--kb)) var(--ml);
+}
+html.is-touch .ksm-page-paper {
+  border-radius: calc(var(--u) * 1.4);
+}
+html.is-touch .ksm-page-head {
+  gap: 1em;
+  padding: 0.3em 1em 0.25em 0.7em;
+}
+html.is-touch .ksm-page-title {
+  font-size: 1.8em;
+}
+html.is-touch .ksm-page-narr {
+  font-size: 1.35em;
+}
+html.is-touch .ksm-page-body {
+  padding: 0.7em 0.9em 0.9em;
+  gap: 1em;
+}
+html.is-touch :is(.ksm-lb, .ksm-settings) .ksm-page-body {
+  gap: 0;
+}
+html.is-touch :is(.ksm-btn, .ksm-tab, .ksm-seg-btn, .ksm-acc-tab, .ksm-input) {
+  min-height: var(--tap);
+}
+html.is-touch .ksm-btn-sm {
+  font-size: 1.15em;
+}
+html.is-touch .ksm-label {
+  font-size: 1em;
+}
+html.is-touch .ksm-seg-btn {
+  justify-content: center;
+  gap: 0.05em;
+  padding: 0.15em 0.3em 0.2em;
+}
+html.is-touch .ksm-seg-label {
+  line-height: 1;
+}
+html.is-touch .ksm-seg-hint {
+  line-height: 0.95;
+}
+html.is-touch .ksm-tab {
+  padding-top: 0.4em;
+  padding-bottom: 0.3em;
+}
+/* 16px or more: below that iOS zooms the whole page when a field gets the focus */
+html.is-touch .ksm .ksm-input {
+  font-size: max(16px, 1.2em);
+  padding: 0.2em 0.6em 0.12em;
+}
+html.is-touch .ksm .ksm-select {
+  padding-right: 1.8em;
+  text-overflow: ellipsis;
+}
+html.is-touch .ksm-slider-track {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap);
+  display: flex;
+  align-items: center;
+  touch-action: pan-y;
+}
+html.is-touch .ksm-slider-input {
+  height: calc(var(--u) * 1.6);
+  pointer-events: none;
+}
+html.is-touch .ksm-slider-input::-webkit-slider-thumb {
+  width: calc(var(--u) * 2.7);
+  height: calc(var(--u) * 2.7);
+}
+html.is-touch .ksm-toggle {
+  width: calc(var(--u) * 5.4);
+  height: calc(var(--u) * 2.8);
+}
+html.is-touch .ksm-toggle::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -0.8);
+}
+html.is-touch .ksm-toggle-knob {
+  width: calc(var(--u) * 2.1);
+  height: calc(var(--u) * 2.1);
+}
+html.is-touch .ksm-toggle[aria-checked='true'] .ksm-toggle-knob {
+  left: calc(var(--u) * 2.78);
+}
+html.is-touch .ksm-state {
+  padding: 0.5em;
+  gap: 0.5em;
+}
+html.is-touch .ksm-state .ksm-cat {
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 7);
+}
+/* at the top: the bottom is where the big buttons are */
+html.is-touch .ksm-toasts {
+  top: max(var(--sat), 8px);
+  bottom: auto;
+  width: min(60vw, calc(var(--u) * 46));
+}
+html.is-touch .ksm-toast .ksm-cat {
+  width: calc(var(--u) * 3.6);
+  height: calc(var(--u) * 3.6);
+}
+
+/* ------------------------------------------------------------------ main: the cover */
+html.is-touch .ksm-main {
+  padding: var(--mt) calc(var(--mr) + var(--u) * 0.6) var(--mb) var(--ml);
+}
+html.is-touch .ksm-spine {
+  width: 3.8em;
+  padding: 0.7em 0;
+}
+html.is-touch .ksm-spine-tom {
+  width: 3em;
+  height: 3em;
+}
+html.is-touch .ksm-spine-title {
+  font-size: 1.5em;
+}
+html.is-touch .ksm-cover-face {
+  grid-template-columns: 28em minmax(0, 1fr) 19em;
+  padding: 0.7em 1.2em 0.4em 1.4em;
+}
+html.is-touch .ksm-logo {
+  font-size: 4.7em;
+}
+html.is-touch .ksm-logo-67 {
+  width: 5.6em;
+  height: 5.6em;
+  margin-top: -0.7em;
+}
+html.is-touch .ksm-logo-67 span {
+  font-size: 2.7em;
+}
+html.is-touch .ksm-subtitle {
+  font-size: 1.9em;
+  margin-top: 0;
+}
+html.is-touch .ksm-subtitle.is-long {
+  font-size: 1.6em;
+  height: 1.55em;
+  line-height: 1.55;
+}
+html.is-touch .ksm-subtitle.is-xlong {
+  font-size: 1.35em;
+  height: 1.83em;
+  line-height: 1.83;
+}
+html.is-touch .ksm-cover-corner {
+  gap: 0.4em;
+}
+html.is-touch .ksm-lang-btn {
+  min-height: 36px;
+  min-width: 48px;
+  font-size: 1.15em;
+}
+html.is-touch .ksm-pcard {
+  padding: 0.3em 0.7em 0.3em 0.5em;
+}
+html.is-touch .ksm-main .ksm-pcard-medal {
+  width: 3.4em;
+}
+html.is-touch .ksm-name-input {
+  font-size: max(16px, 1.4em);
+}
+html.is-touch .ksm-xpbar-text {
+  font-size: 1em;
+}
+html.is-touch .ksm-nav {
+  gap: 0.75em;
+  padding: 0.3em 0;
+}
+html.is-touch .ksm-nav-play {
+  font-size: 2.7em;
+  padding: 0.22em 0.6em 0.2em;
+}
+html.is-touch .ksm-nav-online {
+  font-size: 1.9em;
+  padding: 0.24em 0.6em 0.22em;
+}
+html.is-touch .ksm-nav-play .ksm-nav-sub {
+  font-size: 0.42em;
+}
+html.is-touch .ksm-nav-online .ksm-nav-sub {
+  font-size: 0.58em;
+}
+/* three small buttons, then two: one row less than the desktop cover */
+html.is-touch .ksm-nav-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75em 0.6em;
+}
+html.is-touch .ksm-nav-small {
+  grid-column: span 2;
+  font-size: 1.15em;
+  letter-spacing: 0;
+  padding: 0.3em 0.2em 0.2em;
+}
+html.is-touch .ksm-nav-small:nth-child(n + 4) {
+  grid-column: span 3;
+}
+html.is-touch .ksm-hero {
+  left: 38%;
+  right: 17%;
+  top: 7em;
+  bottom: 4.2em;
+}
+html.is-touch .ksm-sold {
+  width: 6.6em;
+  height: 6.6em;
+}
+html.is-touch .ksm-sold-text {
+  font-size: 0.82em;
+}
+html.is-touch .ksm-doge {
+  font-size: 1.4em;
+}
+html.is-touch .ksm-stickers {
+  gap: 0.1em;
+}
+html.is-touch .ksm-age {
+  width: 7em;
+  height: 7em;
+}
+html.is-touch .ksm-age span {
+  font-size: 0.85em;
+}
+html.is-touch .ksm-age b {
+  font-size: 2.5em;
+}
+html.is-touch .ksm-parents {
+  font-size: 1.25em;
+}
+html.is-touch .ksm-price {
+  width: 5.4em;
+  height: 5.4em;
+  margin-top: 0;
+}
+html.is-touch .ksm-price-text {
+  font-size: 0.8em;
+}
+html.is-touch .ksm-cover-foot {
+  min-height: 0;
+  padding-top: 0.4em;
+  margin-top: 0.2em;
+}
+html.is-touch .ksm-series-label {
+  font-size: 1.1em;
+}
+html.is-touch .ksm-series-cover {
+  width: 2em;
+  height: 2.6em;
+}
+html.is-touch .ksm-series-cover svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+html.is-touch .ksm-series-title {
+  font-size: 1.05em;
+}
+
+/* ------------------------------------------------------------------ play + loading */
+html.is-touch .ksm-play .ksm-page-body {
+  padding: 0.5em 0.9em 0.6em 0.5em;
+}
+html.is-touch .ksm-maps {
+  grid-auto-rows: minmax(12.4em, 1fr);
+  gap: 0.8em;
+  padding: 0.7em 0.7em 0.5em 0.5em; /* room for the check mark of a picked book */
+}
+html.is-touch .ksm-mapcard {
+  padding: 0.4em 0.4em 0.3em;
+}
+html.is-touch .ksm-mcover-series {
+  letter-spacing: 0;
+  font-size: 0.8em;
+}
+html.is-touch .ksm-mapcard .ksm-mapcard-check {
+  top: -0.5em;
+  right: -0.5em;
+}
+html.is-touch .ksm-play-opts {
+  width: 31em;
+  gap: 0.35em;
+  padding: 0.1em 0.3em 0;
+}
+html.is-touch .ksm-opt {
+  gap: 0.15em;
+  flex: none;
+}
+html.is-touch .ksm-opt-head .ksm-label {
+  letter-spacing: 0.04em;
+}
+html.is-touch .ksm-play-opts .ksm-slider-track {
+  height: 34px;
+}
+html.is-touch .ksm-play-start {
+  position: sticky;
+  bottom: 0.5em;
+  z-index: 1;
+  flex: none;
+  font-size: 1.7em;
+  padding: 0.3em 1em 0.2em;
+  margin: 0.2em 0 0.35em;
+}
+html.is-touch .ksm-loading {
+  padding: var(--mt) var(--mr) var(--mb) var(--ml);
+}
+html.is-touch .ksm-lpage {
+  padding: 1.2em 2.2em 1.4em;
+}
+html.is-touch .ksm-ltitle {
+  font-size: 2.6em;
+}
+html.is-touch .ksm-lseries {
+  font-size: 1em;
+  letter-spacing: 0.08em;
+}
+html.is-touch .ksm-lstory {
+  font-size: 1.8em;
+  line-height: 1.22;
+}
+html.is-touch .ksm-ltip b {
+  font-size: 0.72em;
+}
+html.is-touch .ksm-lfoot {
+  margin-top: 1em;
+}
+
+/* ------------------------------------------------------------------ online */
+html.is-touch .ksm-connect {
+  align-self: stretch;
+  justify-content: safe center;
+  gap: 0.6em;
+  padding: 0.8em 1.2em 1em;
+}
+html.is-touch .ksm-connect > * {
+  flex: none;
+}
+html.is-touch .ksm-connect-head {
+  margin: 0;
+}
+html.is-touch .ksm-connect-head h2 {
+  font-size: 1.7em;
+}
+html.is-touch .ksm-connect-globe {
+  width: 4em;
+  height: 4em;
+}
+html.is-touch .ksm-account {
+  flex: 1.9;
+}
+html.is-touch .ksm-acc-fields {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  gap: 0.25em 1em;
+  padding: 0 2px 2px;
+}
+html.is-touch .ksm-acc-msg:empty {
+  display: none;
+}
+html.is-touch .ksm-online.ksm-page .ksm-btn[type='submit'],
+html.is-touch .ksm-online.ksm-page [data-act='connect'] {
+  min-height: 44px;
+}
+/* the keyboard is up: only the form matters */
+html.is-touch .ksm.is-kb :is(.ksm-page-head, .ksm-connect-head, .ksm-acc-tabs, .ksm-connect ~ .ksm-state) {
+  display: none;
+}
+html.is-touch .ksm.is-kb .ksm-connect {
+  justify-content: flex-start;
+}
+html.is-touch .ksm-rooms-head {
+  padding: 0.3em 0.5em 0.3em 0.9em;
+}
+html.is-touch .ksm-room {
+  min-height: 44px;
+  grid-template-columns: 1.7em minmax(0, 1.4fr) minmax(0, 1fr) 3.2em 7em;
+  gap: 0.5em;
+}
+html.is-touch .ksm-room-bots {
+  display: none;
+}
+html.is-touch .ksm-room-phase {
+  font-size: 1em;
+  letter-spacing: 0;
+}
+html.is-touch .ksm-lobby-side {
+  width: 31em;
+  gap: 0.8em;
+}
+html.is-touch .ksm-quick {
+  flex: none;
+  font-size: 1.7em;
+  padding: 0.2em 1em;
+}
+html.is-touch .ksm-quick-sub {
+  font-size: 0.7em;
+}
+html.is-touch .ksm-form {
+  justify-content: flex-start;
+  gap: 0.5em;
+  padding: 0.6em 0.9em 0;
+}
+html.is-touch .ksm-form > * {
+  flex: none;
+}
+html.is-touch .ksm-form-row {
+  grid-template-columns: 8.4em minmax(0, 1fr);
+}
+html.is-touch .ksm-form-row .ksm-label {
+  font-size: 1em;
+  letter-spacing: 0;
+}
+html.is-touch .ksm-form-go {
+  position: sticky;
+  bottom: 0.6em;
+  z-index: 1;
+  margin: 0.2em 0 0.7em;
+}
+
+/* ------------------------------------------------------------------ cats */
+html.is-touch .ksm-cats .ksm-page-body {
+  gap: 0.8em;
+}
+html.is-touch .ksm-classes {
+  width: 13.4em;
+  gap: 0.25em;
+  padding: 0.25em 0.7em 0.3em 0.1em;
+}
+html.is-touch .ksm-classbtn {
+  flex: 1 0 var(--tap);
+}
+html.is-touch .ksm-cats-stage {
+  width: 18em;
+  gap: 0.3em;
+}
+html.is-touch .ksm-cats-plate {
+  min-height: 0;
+}
+html.is-touch .ksm-cats-plate b {
+  font-size: 1.6em;
+}
+html.is-touch .ksm-cats .ksm-tabs {
+  padding: 0 0.4em;
+  gap: 0.3em;
+}
+html.is-touch .ksm-cats .ksm-tab {
+  flex: 1 1 auto;
+  padding-left: 0.4em;
+  padding-right: 0.4em;
+  letter-spacing: 0;
+}
+html.is-touch .ksm-cats-panel {
+  padding: 0.8em 1em 1em;
+}
+html.is-touch .ksm-items-hint {
+  padding-bottom: 0.5em;
+}
+html.is-touch .ksm-kinfo-head h2 {
+  font-size: 2em;
+}
+html.is-touch .ksm-kinfo-head .ksm-diff {
+  font-size: 1em;
+  letter-spacing: 0;
+}
+html.is-touch .ksm-kstory {
+  font-size: 1.45em;
+}
+html.is-touch .ksm-kdesc {
+  font-size: 1.1em;
+}
+html.is-touch .ksm-stat-label,
+html.is-touch .ksm-kblock .ksm-label,
+html.is-touch .ksm-item-lock small {
+  font-size: 1em;
+  letter-spacing: 0;
+}
+html.is-touch .ksm-items-emotes .ksm-item {
+  min-height: var(--tap);
+}
+html.is-touch .ksm-wheel-wrap {
+  gap: 0.8em;
+}
+html.is-touch .ksm-wheel-col:not(.ksm-wheel-picks) {
+  width: 20.6em;
+}
+html.is-touch .ksm-wheel-slot {
+  height: 4em;
+  margin-top: -2em;
+  width: 5.6em;
+  margin-left: -2.8em;
+}
+html.is-touch .ksm-wheel-slot span {
+  font-size: 1em;
+}
+html.is-touch .ksm-wheel-slot small {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ progress + leaderboard */
+html.is-touch .ksm-prog-left {
+  gap: 0.7em;
+  padding: 0 0.3em 0.4em 0;
+}
+html.is-touch .ksm-ladder {
+  flex: none;
+}
+html.is-touch .ksm-rank {
+  flex: none;
+  height: 2.9em;
+}
+html.is-touch .ksm-prog-right {
+  gap: 0.8em;
+  padding: 0 0.3em 0.4em 0.1em;
+}
+html.is-touch .ksm-prog-right .ksm-sec {
+  flex: none;
+}
+html.is-touch .ksm-track {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.is-touch .ksm-unlock {
+  min-height: 5.2em;
+}
+html.is-touch .ksm-unlock-lvl {
+  font-size: 1em;
+}
+html.is-touch .ksm-unlock-name {
+  font-size: 1.1em;
+}
+html.is-touch .ksm-tile span {
+  font-size: 1em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.is-touch .ksm-mastery {
+  padding: 0.7em 1em;
+}
+html.is-touch .ksm-lb-sort {
+  padding-bottom: 0.4em;
+}
+html.is-touch .ksm-lb-seg .ksm-seg-btn {
+  padding: 0 0.7em;
+}
+html.is-touch .ksm-lb-seg .ksm-seg-label {
+  font-size: 1.05em;
+}
+html.is-touch .ksm-lb-row {
+  grid-template-columns: 3em minmax(0, 1fr) 3.6em repeat(6, 5.3em);
+  padding: 0 0.7em 0 0.5em;
+}
+html.is-touch .ksm-lb-headrow > span,
+html.is-touch .ksm-lb-headrow > .ksm-lb-name {
+  font-size: 1em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.is-touch .ksm-bot-tag {
+  font-size: 0.9em;
+  letter-spacing: 0;
+}
+
+/* ------------------------------------------------------------------ how to play */
+html.is-touch .ksm-howto .ksm-page-body {
+  gap: 0.5em;
+}
+html.is-touch .ksm-hpage {
+  gap: 0.4em;
+  padding: 0.6em 1.1em 1.4em;
+}
+html.is-touch .ksm-htitle {
+  font-size: 1.6em !important;
+}
+html.is-touch .ksm-hlines li {
+  font-size: 1.4em;
+}
+html.is-touch .ksm-hart {
+  justify-content: safe center;
+}
+html.is-touch .ksm-hart > * {
+  flex: none;
+}
+html.is-touch .ksm-keys {
+  gap: 0.45em;
+}
+html.is-touch .ksm-keyrow {
+  grid-template-columns: 9.4em minmax(0, 1fr);
+}
+html.is-touch .ksm-keyrow-caps {
+  justify-content: flex-start;
+}
+html.is-touch .ksm-kbd {
+  font-size: 1.05em;
+}
+html.is-touch .ksm-keyrow > span:last-child {
+  font-size: 1.3em;
+}
+html.is-touch .ksm-hclass .ksm-cat {
+  width: 2.7em;
+  height: 2.7em;
+}
+html.is-touch .ksm-hpick b {
+  font-size: 1em;
+}
+html.is-touch .ksm-h67-big {
+  font-size: 3.2em;
+}
+html.is-touch .ksm-howto-nav {
+  min-height: 0;
+}
+html.is-touch .ksm-dots {
+  gap: 0;
+}
+/* a small dot with a finger-sized tap area */
+html.is-touch .ksm-dot {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: radial-gradient(circle, #fff 0 5px, var(--ink) 5.5px 7px, transparent 7.5px);
+}
+html.is-touch .ksm-dot[aria-current='true'] {
+  background: radial-gradient(circle, var(--red) 0 5px, var(--ink) 5.5px 7px, transparent 7.5px);
+}
+
+/* ------------------------------------------------------------------ settings */
+html.is-touch .ksm-set-panel {
+  padding: 0.3em 1.2em 0.6em;
+}
+html.is-touch .ksm-set-row {
+  padding: 0.35em 0.2em;
+  min-height: 48px;
+  flex: none;
+}
+html.is-touch .ksm-xh {
+  gap: 1.2em;
+}
+html.is-touch .ksm-xh-opts .ksm-set-row {
+  grid-template-columns: 5em minmax(0, 1fr);
+}
+html.is-touch .ksm-xh .ksm-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+html.is-touch .ksm-xh-side {
+  width: 19em;
+  gap: 0.4em;
+}
+html.is-touch .ksm-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 40px);
+  gap: 0.6em 1em;
+}
+html.is-touch .ksm-swatch {
+  width: 40px;
+  height: 40px;
+}

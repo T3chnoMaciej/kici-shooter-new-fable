@@ -8,6 +8,7 @@ import type { MenuDeps, SfxId } from '../../contracts';
 import type { Profile } from '../../store';
 import { CLASSES } from '../../../shared/defs';
 import { levelFromXp } from '../../../shared/progression';
+import { isTouch } from '../../platform';
 
 export type ScreenId = 'main' | 'play' | 'online' | 'cats' | 'progress' | 'leaderboard' | 'settings' | 'howto';
 
@@ -156,7 +157,8 @@ export function slider(o: SliderOpts): HTMLElement {
     attrs: { type: 'range', min: String(o.min), max: String(o.max), step: String(o.step), 'aria-label': o.label ?? '' },
   });
   input.value = String(o.value);
-  const wrap = h('div', { class: 'ksm-slider' }, input, out);
+  const track = isTouch ? h('div', { class: 'ksm-slider-track' }, input) : input;
+  const wrap = h('div', { class: 'ksm-slider' }, track, out);
   const paint = (): void => {
     const v = Number(input.value);
     wrap.style.setProperty('--p', String(((v - o.min) / (o.max - o.min)) * 100) + '%');
@@ -168,7 +170,48 @@ export function slider(o: SliderOpts): HTMLElement {
     o.onInput(Number(input.value));
   });
   input.addEventListener('change', () => o.onRelease?.(Number(input.value)));
+  if (isTouch) fingerSlide(track, input);
   return wrap;
+}
+
+/**
+ * iOS moves a range only when the finger lands on its thumb: here the whole track takes the finger.
+ * A sideways drag or a tap sets the value, a vertical swipe still scrolls the panel (touch-action: pan-y).
+ */
+function fingerSlide(track: HTMLElement, input: HTMLInputElement): void {
+  let id = -1;
+  let x0 = 0;
+  let sliding = false;
+  const set = (x: number): void => {
+    const r = input.getBoundingClientRect();
+    const thumb = r.height * 1.4;
+    const lo = Number(input.min);
+    const v = String(lo + clamp((x - r.left - thumb / 2) / Math.max(1, r.width - thumb), 0, 1) * (Number(input.max) - lo));
+    const old = input.value;
+    input.value = v;
+    if (input.value !== old) input.dispatchEvent(new Event('input'));
+  };
+  track.addEventListener('pointerdown', (e) => {
+    if (id !== -1) return;
+    id = e.pointerId;
+    x0 = e.clientX;
+    sliding = false;
+    track.setPointerCapture(id);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    if (Math.abs(e.clientX - x0) > 4) sliding = true;
+    if (sliding) set(e.clientX);
+  });
+  const end = (e: PointerEvent): void => {
+    if (e.pointerId !== id) return;
+    id = -1;
+    if (e.type === 'pointerup') set(e.clientX);
+    else if (!sliding) return;
+    input.dispatchEvent(new Event('change'));
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
 }
 
 /** ON / OFF switch drawn as a little sliding cat paw. */

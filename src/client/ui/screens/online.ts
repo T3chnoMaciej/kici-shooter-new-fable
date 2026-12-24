@@ -5,6 +5,7 @@ import type { BotLevel, RoomInfo, RoomOptions } from '../../../shared/types';
 import type { IGameClient, ILobby } from '../../contracts';
 import { PUBLIC_SERVER_URL, clearToken, fetchAuthConfig, httpBase, loadToken, login, register, saveToken, type AuthConfig } from '../../net/auth';
 import { registerStrings, t, tr } from '../../i18n';
+import { defaultServerUrl, isTouch, rememberedServer } from '../../platform';
 import { GLOBE, LOCK_SMALL, PAW, REFRESH, add, btn, classHead, clamp, clear, h, pageFrame, sadCat, slider, svg, toggle, type Screen, type ScreenCtx } from './common';
 import { BOT_LEVELS, pawLoader, plural, select, statePanel } from './play';
 
@@ -110,9 +111,7 @@ function loadHcaptcha(): Promise<HCaptcha> {
 }
 
 function defaultUrl(lastServer: string): string {
-  if (lastServer) return lastServer;
-  if (location.protocol === 'http:' || location.protocol === 'https:') return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  return PUBLIC_SERVER_URL; // file:// = the desktop app
+  return rememberedServer(lastServer) || defaultServerUrl();
 }
 
 function normalizeUrl(raw: string): string {
@@ -235,9 +234,9 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
     let widget: { hc: HCaptcha; id: string } | null = null;
     let captchaLoading = false;
 
-    const nick = h('input', { class: 'ksm-input', attrs: { type: 'text', name: 'username', maxlength: '16', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'username', 'aria-label': t('o.acc.nick') } });
+    const nick = h('input', { class: 'ksm-input', attrs: { type: 'text', name: 'username', maxlength: '16', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'username', enterkeyhint: 'go', 'aria-label': t('o.acc.nick') } });
     nick.value = ctx.profile().name.trim().slice(0, 16);
-    const pass = h('input', { class: 'ksm-input', attrs: { type: 'password', name: 'password', maxlength: '72', autocomplete: 'current-password', 'aria-label': t('o.acc.pass') } });
+    const pass = h('input', { class: 'ksm-input', attrs: { type: 'password', name: 'password', maxlength: '72', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'current-password', enterkeyhint: 'go', 'aria-label': t('o.acc.pass') } });
     const fields = h('div', { class: 'ksm-acc-fields' }, h('span', { class: 'ksm-label', text: t('o.acc.nick') }), nick, h('span', { class: 'ksm-label', text: t('o.acc.pass') }), pass);
     const note = h('p', { class: 'ksm-acc-note ksm-book' });
     const captchaBox = h('div', { class: 'ksm-acc-captcha' });
@@ -389,14 +388,14 @@ export function onlineScreen(ctx: ScreenCtx): Screen {
     );
     add(body, card, statePanel(classHead('wasik', 'cool'), t('o.acc.tip.title'), t('o.acc.tip')));
     paint();
-    (nick.value ? pass : nick).focus();
+    if (!isTouch) (nick.value ? pass : nick).focus();
   };
 
   const viewConnect = (err = ''): void => {
     stopTimer();
     clear(body);
     if (narr) narr.textContent = t('o.narr');
-    const input = h('input', { class: 'ksm-input', attrs: { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'ws://192.168.0.67:6767/ws', 'aria-label': t('o.addr') } });
+    const input = h('input', { class: 'ksm-input', attrs: { type: 'text', inputmode: 'url', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', enterkeyhint: 'go', placeholder: 'ws://192.168.0.67:6767/ws', 'aria-label': t('o.addr') } });
     input.value = lastUrl;
     const go = (): void => {
       if (input.value.trim()) doConnect(input.value);

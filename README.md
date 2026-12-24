@@ -45,6 +45,11 @@ Open `http://localhost:6767` in Chrome, Edge, Firefox or Safari. Play offline ag
 menu, or click ONLINE to join the server you just started (friends on your network can open
 `http://<your-ip>:6767`).
 
+### iPhone
+
+Open the game in Safari, add it to the home screen and play full screen with touch controls, on the same
+accounts and server as everyone else. Install steps and hosting: [docs/IPHONE.md](docs/IPHONE.md).
+
 ### Desktop app (macOS, Windows, Linux)
 
 ```bash

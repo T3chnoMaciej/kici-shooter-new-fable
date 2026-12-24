@@ -6,9 +6,11 @@
 import './fonts';
 import './menus.css';
 import './screens/screens.css';
+import './touch-menus.css';
 import type { MapDef } from '../../shared/types';
 import type { IMenus, MenuDeps, SfxId } from '../contracts';
 import { onLangChange, registerStrings, setLang, t } from '../i18n';
+import { isTouch } from '../platform';
 import { profileLevel } from '../store';
 import { catsScreen } from './screens/cats';
 import { classHead, h, sadCat, svg, type Screen, type ScreenCtx, type ScreenFactory, type ScreenId } from './screens/common';
@@ -147,12 +149,41 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
     if (snd !== 'none') deps.audio.play(snd as SfxId);
   });
   el.addEventListener('mouseover', (e) => {
+    if (isTouch) return; // a tap is not a hover
     const b = (e.target as Element | null)?.closest?.('button, .ksm-focusable');
     if (!b) return;
     const from = e.relatedTarget as Node | null;
     if (from && b.contains(from)) return;
     deps.audio.play('ui_hover', { volume: 0.5 });
   });
+
+  // --- phone keyboard: the page shrinks to what is left above it and shows the focused field --------
+  const vv = window.visualViewport;
+  if (isTouch && vv) {
+    let kbUp = false;
+    const typing = (): HTMLElement | null => {
+      const a = document.activeElement;
+      return a instanceof HTMLInputElement && a.type !== 'range' && el.contains(a) ? a : null;
+    };
+    const fit = (): void => {
+      const field = typing();
+      const kb = Math.round(window.innerHeight - vv.height);
+      const up = !!field && kb > 100;
+      el.classList.toggle('is-kb', up);
+      el.style.setProperty('--kb', up ? kb + 'px' : '0px');
+      if (up) field.scrollIntoView({ block: 'nearest' });
+      if (up || kbUp) window.scrollTo(0, 0); // iOS pans the whole page for the keyboard and may forget to pan back
+      kbUp = up;
+    };
+    vv.addEventListener('resize', fit);
+    el.addEventListener('focusin', () => window.setTimeout(fit, 350));
+    el.addEventListener('focusout', () => window.setTimeout(fit, 50));
+    // a tap next to the field puts the keyboard away
+    el.addEventListener('pointerdown', (e) => {
+      const f = typing();
+      if (f && !(e.target as Element).closest('input, select, button, label')) f.blur();
+    });
+  }
 
   // --- keyboard: screens get the first go, Escape goes back -------------------------------------
   window.addEventListener(

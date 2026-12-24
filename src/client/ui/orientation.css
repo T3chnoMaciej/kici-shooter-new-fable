@@ -1,0 +1,208 @@
+/* Kici-Shooter 67 - "turn your phone" page (phones held upright). Sized with --g so it fits every iPhone. */
+html.is-touch .kgate {
+  --g: min(2.55vw, 1.2vh);
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  box-sizing: border-box;
+  padding: calc(var(--sat) + var(--g) * 1.2) calc(var(--sar) + var(--g) * 1.2) calc(var(--sab) + var(--g) * 1.2) calc(var(--sal) + var(--g) * 1.2);
+  background: var(--paper-shade);
+  color: var(--ink);
+  font: 400 calc(var(--g) * 1.75) / 1.25 var(--font-book);
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+html.is-touch .kgate.has-install {
+  --g: min(2.4vw, 1.1vh);
+}
+html.is-touch .kgate[hidden] {
+  display: none;
+}
+html.is-touch .kgate-page {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: calc(var(--g) * 1.5);
+  padding: calc(var(--g) * 1.5);
+  overflow-y: auto;
+  background: var(--paper);
+  border: var(--outline);
+  border-radius: 26px;
+}
+html.is-touch .kgate :is(h1, h2, p, ol) {
+  margin: 0;
+}
+html.is-touch .kgate h1 {
+  font: 800 calc(var(--g) * 4.4) / 1 var(--font-display);
+  white-space: nowrap;
+}
+html.is-touch .kgate-line {
+  max-width: 17em;
+  text-wrap: balance;
+  font-size: calc(var(--g) * 2.3);
+  line-height: 1.15;
+}
+html.is-touch .kgate-lock {
+  max-width: 23em;
+  text-wrap: balance;
+  color: var(--ink-soft);
+}
+
+/* the phone that shows how it is done */
+html.is-touch .kgate-art {
+  flex: none;
+  width: calc(var(--g) * 27);
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html.is-touch .has-install .kgate-art {
+  width: calc(var(--g) * 14);
+}
+html.is-touch .kgate-sky {
+  fill: #bfe8e4;
+  stroke: none;
+}
+html.is-touch .kgate-arrow {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 7;
+}
+html.is-touch .kgate-body {
+  fill: var(--ink);
+}
+html.is-touch .kgate-glass {
+  fill: var(--yellow);
+}
+html.is-touch .kgate-fur {
+  fill: #3f3f4b;
+}
+html.is-touch .kgate-mask {
+  fill: #faf6ee;
+  stroke: none;
+}
+html.is-touch .kgate-cheek {
+  fill: #f4a6b8;
+  stroke: none;
+}
+html.is-touch .kgate-nose {
+  fill: var(--pink);
+  stroke-width: 1.5;
+}
+html.is-touch .kgate-mouth {
+  fill: none;
+  stroke-width: 2;
+}
+html.is-touch :is(.kgate-phone, .kgate-cat) {
+  transform-origin: 120px 120px;
+  animation: kgate-turn 3.2s cubic-bezier(0.5, -0.3, 0.4, 1.3) infinite;
+}
+html.is-touch .kgate-cat {
+  animation-name: kgate-stay; /* the cat stays upright, only the phone turns */
+}
+@keyframes kgate-turn {
+  0%,
+  22% {
+    transform: none;
+  }
+  50%,
+  92% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kgate-stay {
+  0%,
+  22% {
+    transform: none;
+  }
+  50%,
+  92% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* home-screen recipe */
+html.is-touch .kgate-app {
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(var(--g) * 1.4);
+  background: #fff;
+  border: var(--outline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+html.is-touch .kgate h2 {
+  font: 800 calc(var(--g) * 2.5) / 1.1 var(--font-display);
+}
+html.is-touch .kgate ol {
+  display: grid;
+  gap: calc(var(--g) * 0.8);
+  margin: calc(var(--g) * 1) 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+html.is-touch .kgate li {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 1);
+  counter-increment: step;
+}
+html.is-touch .kgate li::before {
+  content: counter(step);
+  flex: none;
+  width: calc(var(--g) * 2.6);
+  font: 800 calc(var(--g) * 1.6) / calc(var(--g) * 2.6) var(--font-display);
+  text-align: center;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+html.is-touch .kgate b {
+  font: 800 calc(var(--g) * 1.6) / 1.1 var(--font-display);
+}
+html.is-touch .kgate-ico {
+  width: 1.35em;
+  height: 1.35em;
+  vertical-align: -0.3em;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html.is-touch .kgate-ico circle {
+  fill: var(--blue);
+  stroke: none;
+}
+html.is-touch .kgate-switch {
+  display: inline-block;
+  width: 1.9em;
+  height: 1.1em;
+  vertical-align: -0.15em;
+  border-radius: 1em;
+  background: radial-gradient(circle at 72% 50%, #fff 0.42em, transparent 0.46em) var(--green);
+}
+html.is-touch .kgate-login {
+  padding: calc(var(--g) * 0.7) calc(var(--g) * 1);
+  background: #fff3c4;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.is-touch :is(.kgate-phone, .kgate-cat) {
+    animation: none;
+  }
+}

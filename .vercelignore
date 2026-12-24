@@ -1,0 +1,22 @@
+# Vercel builds only the web client from: package.json, package-lock.json, index.html, vite.config.ts, tsconfig.json, public/, src/
+/node_modules
+/dist
+/dist-server
+/release
+/data
+/.github
+/.vite
+/build
+/electron
+/electron-builder.yml
+/docs
+/dev
+/tests
+/tools
+/test-results
+/README.md
+/Dockerfile
+/.dockerignore
+/render.yaml
+*.log
+.DS_Store

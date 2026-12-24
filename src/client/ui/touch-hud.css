@@ -1,0 +1,258 @@
+/* Kici-Shooter 67 - phone layout of the HUD + on-screen controls. Every rule is scoped to html.is-touch. */
+html.is-touch,
+html.is-touch body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.is-touch #game {
+  width: 100%;
+  height: 100%;
+}
+html.is-touch .kh {
+  --u: clamp(0.7px, min(0.0915vw, 0.2vh), 1.25px);
+  --pad: 10px;
+  --el: max(var(--sal), 14px);
+  --er: max(var(--sar), 14px);
+  --eb: max(var(--sab), 14px);
+  --et: max(var(--sat), 8px);
+  touch-action: none;
+}
+html.is-touch .kh [data-kt] {
+  pointer-events: auto;
+}
+/* icons are re-drawn while a finger rests on them: the button itself must stay the touch target */
+html.is-touch .kh [data-kt] :not([data-kt]) {
+  pointer-events: none;
+}
+html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ controls */
+.kt {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.kh:is([data-phase='end'], [data-phase='vote']) .kt {
+  display: none;
+}
+.kt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 250, 240, 0.82);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.kt-btn svg {
+  width: 62%;
+  height: 62%;
+}
+.kt-btn.is-down {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 0 0 var(--ink);
+}
+.kt-bar {
+  position: absolute;
+  left: var(--el);
+  top: var(--et);
+  display: flex;
+  gap: 6px;
+}
+.kt-bar .kt-btn {
+  position: relative;
+  width: 38px;
+  height: 36px;
+  border-radius: 11px;
+}
+/* a finger is wider than the drawing */
+.kt-bar .kt-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px -3px;
+}
+.kt-emote67 b {
+  font: 800 18px/1 var(--font-display);
+  color: var(--red);
+}
+.kt-stick {
+  position: absolute;
+  left: calc(var(--el) + 66px);
+  top: calc(100% - var(--eb) - 70px);
+  width: 112px;
+  height: 112px;
+  margin: -56px;
+  border: 2.5px solid rgba(42, 34, 51, 0.55);
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.24);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.kt-stick.is-held {
+  opacity: 1;
+}
+.kt-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50px;
+  height: 50px;
+  margin: -25px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.kt-stick.is-walk .kt-knob {
+  background: var(--teal);
+}
+.kt-pad .kt-btn {
+  position: absolute;
+}
+.kt-fire {
+  right: calc(var(--er) + 42px);
+  bottom: calc(var(--eb) + 62px);
+  width: 86px;
+  height: 86px;
+  background: rgba(232, 65, 60, 0.88);
+}
+.kt-jump {
+  right: var(--er);
+  bottom: calc(var(--eb) + 156px);
+  width: 62px;
+  height: 62px;
+}
+.kt-crouch {
+  right: var(--er);
+  bottom: var(--eb);
+  width: 54px;
+  height: 54px;
+}
+.kt-reload {
+  right: calc(var(--er) + 88px);
+  bottom: calc(var(--eb) - 2px);
+  width: 50px;
+  height: 50px;
+}
+.kt-pad .kt-alt {
+  right: calc(var(--er) + 78px);
+  bottom: calc(var(--eb) + 160px);
+  width: 56px;
+  height: 56px;
+  display: none;
+}
+.kt-pad .kt-alt.is-shown {
+  display: flex;
+}
+.kt-btn.is-on {
+  background: var(--yellow);
+}
+.kh.is-dead :is(.kt-pad, .kt-stick, .kh-ab, .kh-slots, .kh-gun) {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- HUD cards */
+html.is-touch .kh-vitals {
+  --u: 0.64px;
+  left: auto;
+  right: calc(50% + 10px);
+  bottom: calc(var(--eb) - 6px);
+}
+html.is-touch .kh-weap {
+  left: calc(50% + 2px);
+  right: auto;
+  bottom: calc(var(--eb) - 6px);
+}
+html.is-touch .kh-weap-col {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  width: 226px;
+  gap: 5px;
+}
+html.is-touch .kh-gun {
+  --u: 0.62px;
+}
+html.is-touch .kh-slots,
+html.is-touch .kh-slots.is-open {
+  gap: 4px;
+  width: 100%;
+  opacity: 1;
+  transform: none;
+}
+html.is-touch .kh-slot {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  height: 42px;
+}
+html.is-touch .kh-ab {
+  position: fixed;
+  right: calc(var(--er) + 136px);
+  bottom: calc(var(--eb) + 104px);
+  width: 62px;
+  margin: 0;
+}
+html.is-touch .kh-ab-disc {
+  width: 60px;
+  height: 60px;
+}
+html.is-touch .kh-ab-ico {
+  width: 40px;
+  height: 40px;
+}
+html.is-touch .kh-kf {
+  right: var(--er);
+  top: var(--et);
+  --u: 0.7px;
+  width: 30vw;
+}
+html.is-touch .kh-mi {
+  top: var(--et);
+}
+html.is-touch .kh-perf {
+  left: var(--el);
+  top: calc(var(--et) + 44px);
+}
+html.is-touch .kh-chat {
+  left: var(--el);
+  top: calc(var(--et) + 62px);
+  bottom: auto;
+  width: 250px;
+}
+html.is-touch .kh-chat-line {
+  font-size: 12px;
+}
+/* the keyboard takes the lower half of the screen */
+html.is-touch .kh-chat.is-open {
+  top: var(--et);
+  width: min(560px, 62vw);
+  z-index: 5;
+}
+html.is-touch .kh-chat.is-open .kh-chat-box {
+  order: -1;
+}
+html.is-touch .kh-chat-input {
+  font-size: 16px;
+}
+html.is-touch .kh-death-cats {
+  color: var(--ink);
+  padding: 8px 14px;
+  background: var(--pink);
+  border: var(--ol-sm);
+  border-radius: 12px;
+}
+html.is-touch .kh-sb {
+  --u: 0.66px;
+}
+html.is-touch .kh[data-phase='warmup'] .kh-chat:not(.is-open) .kh-chat-log {
+  visibility: hidden;
+}
+html.is-touch .kh-end {
+  --u: 0.66px;
+}

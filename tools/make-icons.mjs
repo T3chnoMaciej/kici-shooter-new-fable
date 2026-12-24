@@ -12,6 +12,10 @@
  *   build/icon.ico            Windows icon (16..256, full-bleed variant)
  *   build/icons/NxN.png       Linux icon set (full-bleed variant)
  *   electron/icon.png         256x256 window / taskbar icon used at runtime on Windows + Linux
+ *   public/apple-touch-icon.png, public/icon-192.png, public/icon-512.png
+ *                             home-screen icons: opaque, edge to edge, no corners (the phone cuts them)
+ *
+ *   node tools/make-icons.mjs --web      only the home-screen icons
  *
  * No dependencies besides Playwright and the Baloo 2 font that the game already ships.
  */
@@ -51,20 +55,23 @@ const C = {
  * @param {number} size   output size in px
  * @param {number} margin transparent margin in 1024-space (100 = macOS icon grid, 24 = full bleed)
  * @param {number} bold   extra stroke width for tiny sizes so the outlines survive downscaling
+ * @param {boolean} tile  false = no tile, corners or shadow: paper to the very edge (home-screen icons)
  */
-function iconSvg(size, margin, bold = 0) {
+function iconSvg(size, margin, bold = 0, tile = true) {
   const k = (1024 - margin * 2) / 1000;
   const sw = (w) => w + bold;
+  const clip = tile ? ' clip-path="url(#tile)"' : '';
   return `
 <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
   <defs>
     <clipPath id="tile"><rect x="28" y="20" width="944" height="930" rx="205"/></clipPath>
   </defs>
+  ${tile ? '' : `<rect width="1024" height="1024" fill="${C.paper}"/>`}
   <g transform="translate(${margin} ${margin}) scale(${k})">
-    <!-- hard storybook shadow + cream tile -->
+    ${tile ? `<!-- hard storybook shadow + cream tile -->
     <rect x="28" y="50" width="944" height="930" rx="205" fill="${C.ink}"/>
-    <rect x="28" y="20" width="944" height="930" rx="205" fill="${C.paper}"/>
-    <g clip-path="url(#tile)">
+    <rect x="28" y="20" width="944" height="930" rx="205" fill="${C.paper}"/>` : ''}
+    <g${clip}>
       <circle cx="500" cy="455" r="372" fill="${C.sky}"/>
       <g fill="${C.skyDot}">
         <circle cx="236" cy="300" r="15"/><circle cx="772" cy="262" r="15"/><circle cx="820" cy="470" r="15"/>
@@ -76,7 +83,7 @@ function iconSvg(size, margin, bold = 0) {
         <path d="M150 196 l12 30 30 12 -30 12 -12 30 -12 -30 -30 -12 30 -12z"/>
       </g>
     </g>
-    <rect x="28" y="20" width="944" height="930" rx="205" fill="none" stroke="${C.ink}" stroke-width="${sw(30)}"/>
+    ${tile ? `<rect x="28" y="20" width="944" height="930" rx="205" fill="none" stroke="${C.ink}" stroke-width="${sw(30)}"/>` : ''}
 
     <g transform="translate(0 -40)">
     <!-- cat: ears -->
@@ -130,6 +137,7 @@ function iconSvg(size, margin, bold = 0) {
 
 const MAC_MARGIN = 100; // 824 px artwork inside 1024, like every other macOS app icon
 const FULL_MARGIN = 26;
+const WEB_MARGIN = 78; // keeps the cat inside the round "maskable" safe zone
 
 /** ICO container: 32-bit BMP entries below 256 px, a PNG entry for 256 px. */
 function buildIco(entries) {
@@ -237,6 +245,20 @@ async function render(size, margin, wantRgba = false) {
 }
 
 const out = (p) => join(root, p);
+
+// Home screen (iPhone + Android): opaque and square
+for (const [file, size] of [['apple-touch-icon', 180], ['icon-192', 192], ['icon-512', 512]]) {
+  await page.evaluate((svg) => {
+    document.getElementById('stage').innerHTML = svg;
+  }, iconSvg(size, WEB_MARGIN, 0, false));
+  writeFileSync(out(`public/${file}.png`), await page.screenshot({ clip: { x: 0, y: 0, width: size, height: size }, type: 'png' }));
+}
+if (process.argv.includes('--web')) {
+  await browser.close();
+  console.log('icons written: public/apple-touch-icon.png, public/icon-192.png, public/icon-512.png');
+  process.exit(0);
+}
+
 mkdirSync(out('build/icons'), { recursive: true });
 mkdirSync(out('electron'), { recursive: true });
 
@@ -257,4 +279,4 @@ for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) {
 }
 
 await browser.close();
-console.log('icons written: build/icon.png, build/icon.icns, build/icon.ico, build/icons/*.png, electron/icon.png');
+console.log('icons written: build/icon.png, build/icon.icns, build/icon.ico, build/icons/*.png, electron/icon.png, public/apple-touch-icon.png, public/icon-192.png, public/icon-512.png');

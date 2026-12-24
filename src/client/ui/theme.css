@@ -23,4 +23,9 @@
   --radius: 18px;
   --shadow: 0 6px 0 var(--ink);
   --shadow-sm: 0 3px 0 var(--ink);
+  /* Dynamic Island / home indicator margins (0 on desktop) */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
 }

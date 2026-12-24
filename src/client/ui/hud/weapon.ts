@@ -4,6 +4,7 @@ import { NUM_SLOTS, SLOT, type AbilityId, type ClassId, type WeaponId } from '..
 import { CLASSES, WEAPONS } from '../../../shared/defs';
 import { TICK_RATE } from '../../../shared/constants';
 import { t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import { add, anim, bindLabel, h, ico, keyLabel, type HudCtx } from './dom';
 import { ABILITY_ICONS, WEAPON_ICONS } from './icons';
 
@@ -251,7 +252,7 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
     }
     if (!local.alive || reloading || !usesClip || !def || core.switchTo >= 0) setPrompt('', '', false);
     else if (am <= 0 && rs <= 0) setPrompt('empty', t('hud.noammo'), false);
-    else if (am <= Math.ceil(def.clip * 0.25) && rs > 0) setPrompt(am <= 0 ? 'reload0' : 'reload', t('hud.reload', keyLabel(reloadKey)), am <= 0);
+    else if (am <= Math.ceil(def.clip * 0.25) && rs > 0) setPrompt(am <= 0 ? 'reload0' : 'reload', isTouch ? t('hud.reload.touch') : t('hud.reload', keyLabel(reloadKey)), am <= 0);
     else setPrompt('', '', false);
     const showPrompt = local.alive && (reloading || lastPrompt !== '');
     if (showPrompt !== promptOn) {

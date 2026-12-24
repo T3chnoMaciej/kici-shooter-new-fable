@@ -2,8 +2,9 @@
 import { CLASSES, CLASS_IDS, PICKUP_INFO } from '../../../shared/defs';
 import { RANKS, UNLOCKS, rankForLevel } from '../../../shared/progression';
 import { HOWTO_PAGES } from '../../../shared/texts';
-import type { PickupKind } from '../../../shared/types';
+import type { L10n, PickupKind } from '../../../shared/types';
 import { registerStrings, t, tr } from '../../i18n';
+import { defaultServerUrl, isTouch, rememberedServer } from '../../platform';
 import type { ActionId } from '../../store';
 import {
   ARMOR,
@@ -109,6 +110,8 @@ registerStrings({
   'h.67.quote': { pl: 'Po każdym fragu kot krzyczy SIX SEVEN. Tak trzeba.', en: 'After every frag the cat screams SIX SEVEN. It must be done.' },
   'h.67.true': { pl: 'Frag nr 6 i zaraz nr 7 bez zgonu to TRUE SIX SEVEN: +670 punktów i koniec spokoju.', en: 'Frag no. 6 and then no. 7 without dying is a TRUE SIX SEVEN: +670 points and no more peace.' },
   'h.67.poop': { pl: 'Kupa-mina [{0}] czeka cicho. Kto wdepnie, ten śmierdzi i nic nie widzi.', en: 'The poop mine [{0}] waits quietly. Step in it and you stink and see nothing.' },
+  'h.67.poop.touch': { pl: 'Kupa-mina czeka cicho. Kto wdepnie, ten śmierdzi i nic nie widzi.', en: 'The poop mine waits quietly. Step in it and you stink and see nothing.' },
+  'h.67.dance.touch': { pl: 'Taniec SIX SEVEN na zawołanie: guzik 67 u góry.', en: 'SIX SEVEN dance on demand: the 67 button at the top.' },
   'h.67.dance': { pl: 'Taniec SIX SEVEN na zawołanie: [{0}].', en: 'SIX SEVEN dance on demand: [{0}].' },
 });
 
@@ -233,7 +236,7 @@ export function leaderboardScreen(ctx: ScreenCtx): Screen {
     failed = false;
     paint();
     const p = ctx.profile();
-    deps.fetchLeaderboard(p.lastServer || location.origin).then(
+    deps.fetchLeaderboard(rememberedServer(p.lastServer) || defaultServerUrl()).then(
       (list) => {
         if (disposed) return;
         loading = false;
@@ -330,12 +333,47 @@ export function leaderboardScreen(ctx: ScreenCtx): Screen {
 // ---------------------------------------------------------------------------
 
 const KEY_ROWS: ActionId[][] = [['forward', 'left', 'back', 'right'], ['jump'], ['crouch'], ['walk'], ['fire'], ['alt'], ['reload'], ['ability'], ['emote67'], ['emoteWheel'], ['scoreboard'], ['camera']];
+/** Phone version of the key list: [what you touch, what it does]. */
+const TOUCH_ROWS: [L10n, L10n][] = [
+  [{ pl: 'Lewy kciuk', en: 'Left thumb' }, { pl: 'Chodzenie. Leciutko = na paluszkach', en: 'Walking. Gently = on tiptoe' }],
+  [{ pl: 'Prawy kciuk', en: 'Right thumb' }, { pl: 'Rozglądanie się i celowanie', en: 'Looking around and aiming' }],
+  [{ pl: 'Duży guzik', en: 'Big button' }, { pl: 'Strzał. Przeciągnij, żeby celować', en: 'Fire. Drag it to aim' }],
+  [{ pl: 'Małe guziki', en: 'Small buttons' }, { pl: 'Skok, kucanie, przeładowanie, luneta', en: 'Jump, crouch, reload, scope' }],
+  [{ pl: 'Okrągła ikonka', en: 'Round icon' }, { pl: 'Kocia zdolność', en: 'Cat ability' }],
+  [{ pl: 'Pasek na dole', en: 'Bottom strip' }, { pl: 'Zmiana broni', en: 'Switching weapons' }],
+  [{ pl: 'Góra po lewej', en: 'Top left' }, { pl: 'Pauza, tabela, czat, tańce, kamera, 67', en: 'Pause, scores, chat, dances, camera, 67' }],
+];
+const TOUCH_WALK: L10n[] = [
+  { pl: 'To jest kotek. Lewy kciuk prowadzi kotka. Połóż go po lewej stronie, a drążek sam wyrośnie.', en: 'This is a kitty. The left thumb walks the kitty. Put it on the left side and a joystick grows there.' },
+  { pl: 'Popchnij leciutko, a kotek idzie na paluszkach: cicho i celnie.', en: 'Push gently and the kitty walks on tiptoe: quiet and accurate.' },
+  { pl: 'Prawy kciuk kręci główką. Przeciągaj po ekranie, gdzie chcesz.', en: 'The right thumb turns the head. Drag anywhere on the screen.' },
+  { pl: 'Duży guzik robi pif-paf. Trzymaj go i przeciągaj, a kotek strzela i celuje naraz.', en: 'The big button goes pew-pew. Hold it and drag, and the kitty shoots and aims at once.' },
+  { pl: 'Obok jest skok, kucanie (stuknij raz, stuknij drugi raz) i przeładowanie. Kto nie przeładowuje, robi klik.', en: 'Next to it are jump, crouch (tap on, tap off) and reload. A kitty who does not reload goes click.' },
+  { pl: 'Guzik lunety albo rozkręcania pojawia się tylko przy zabawkach, które to umieją.', en: 'The scope or spin-up button shows up only for toys that can do it.' },
+  { pl: 'Okrągła ikonka to kocia zdolność. Stuknij. Sama się nie stuknie.', en: 'The round icon is your cat ability. Tap it. It will not tap itself.' },
+  { pl: 'Na dole leżą zabawki: broń, Psik, Ogórek, Śledź i Kupa-Mina. Stuknij tę, którą chcesz.', en: 'Your toys lie at the bottom: main weapon, Squirt, Cucumber, Herring and Poop Mine. Tap the one you want.' },
+  { pl: 'Pierwsze strzały lecą prosto. Potem broń ucieka w górę. Ciągnij kciuk w dół.', en: 'The first shots fly straight. Then the gun climbs. Pull your thumb down.' },
+  { pl: 'Kto biega i skacze, ten trafia w ścianę. Kto stoi, ten trafia w nosek.', en: 'Run and jump, and you hit the wall. Stand still, and you hit the nose.' },
+  { pl: 'U góry po lewej: pauza, tabela, czat, koło tańców, kamera i taniec 67. Bądź miłym kotkiem.', en: 'Top left: pause, scoreboard, chat, dance wheel, camera and the 67 dance. Be a nice kitty.' },
+];
+
+/** The same book for thumbs: page 1 is new, the other pages only lose their key names. */
+function touchPages(): typeof HOWTO_PAGES {
+  const line = (l: L10n): L10n => {
+    if (/klawiszem M/.test(l.pl)) return { pl: 'Kotka zmieniasz w pauzie. Nowy kotek przychodzi po następnej drzemce.', en: 'Change your cat in the pause menu. The new kitty arrives after your next nap.' };
+    if (/^T to taniec/.test(l.pl)) return { pl: 'Guzik 67 to taniec na życzenie. Obok jest koło tańców. Tańcz ostrożnie.', en: 'The 67 button is a dance on demand. The dance wheel is next to it. Dance carefully.' };
+    const cut = (s: string, ability: string): string => s.replace(/ \(\d (albo|or) [A-Z]\)/, '').replace(/ E: /, ` ${ability}: `);
+    return { pl: cut(l.pl, 'Zdolność'), en: cut(l.en, 'Ability') };
+  };
+  return HOWTO_PAGES.map((p, i) => ({ title: p.title, lines: i === 0 ? TOUCH_WALK : p.lines.map(line) }));
+}
+
 const PICKUP_ART: Record<PickupKind, string> = { milk: MILK, tuna: TUNA, cream: CREAM, kibble: KIBBLE, armor: ARMOR, catnip: CATNIP, catnip67: CATNIP, chonk: TREAT, tecza: RAINBOW };
 const LINE_COLORS = ['var(--red)', 'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)', 'var(--teal)'];
 
 export function howtoScreen(ctx: ScreenCtx): Screen {
   const mem = ctx.mem as { page?: number };
-  const pages = HOWTO_PAGES;
+  const pages = isTouch ? touchPages() : HOWTO_PAGES;
   const count = Math.max(1, pages.length);
   let page = clamp(mem.page ?? 0, 0, count - 1);
   const b = ctx.deps.getSettings().bindings;
@@ -351,6 +389,10 @@ export function howtoScreen(ctx: ScreenCtx): Screen {
   const art = (i: number): HTMLElement => {
     if (i === 0) {
       const grid = h('div', { class: 'ksm-keys' });
+      if (isTouch) {
+        for (const [what, does] of TOUCH_ROWS) grid.append(h('div', { class: 'ksm-keyrow' }, h('span', { class: 'ksm-keyrow-caps' }, h('kbd', { class: 'ksm-kbd', text: tr(what) })), h('span', { text: tr(does) })));
+        return h('div', { class: 'ksm-hart' }, grid);
+      }
       for (const row of KEY_ROWS) {
         const caps = h('span', { class: 'ksm-keyrow-caps' });
         row.forEach((a) => caps.append(kbd(a)));
@@ -381,8 +423,8 @@ export function howtoScreen(ctx: ScreenCtx): Screen {
       h('div', { class: 'ksm-h67-big', text: 'SIX SEVEN!' }),
       h('p', { class: 'ksm-h67-quote', text: t('h.67.quote') }),
       h('div', { class: 'ksm-h67-row' }, svg(STAR), h('p', { class: 'ksm-book', text: t('h.67.true') })),
-      h('div', { class: 'ksm-h67-row' }, svg(POOP), h('p', { class: 'ksm-book', text: t('h.67.poop', key('slot5')) })),
-      h('div', { class: 'ksm-h67-row' }, svg(classHead(ctx.profile().classId, 'cool')), h('p', { class: 'ksm-book', text: t('h.67.dance', key('emote67')) })),
+      h('div', { class: 'ksm-h67-row' }, svg(POOP), h('p', { class: 'ksm-book', text: isTouch ? t('h.67.poop.touch') : t('h.67.poop', key('slot5')) })),
+      h('div', { class: 'ksm-h67-row' }, svg(classHead(ctx.profile().classId, 'cool')), h('p', { class: 'ksm-book', text: isTouch ? t('h.67.dance.touch') : t('h.67.dance', key('emote67')) })),
     );
   };
 

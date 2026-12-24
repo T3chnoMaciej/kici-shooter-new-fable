@@ -4,6 +4,7 @@
  */
 import { BTN, type EmoteId } from '../shared/types';
 import type { InputSample } from './contracts';
+import { isTouch } from './platform';
 import type { ActionId, Settings } from './store';
 
 const HOLD_BUTTONS: [ActionId, number][] = [
@@ -33,6 +34,9 @@ export class Input {
   /** Sensitivity multiplier applied while scoped. */
   zoomed = false;
   locked = false;
+  /** On-screen joystick, a unit vector or 0 (touch.ts). */
+  stickX = 0;
+  stickZ = 0;
   /** Fired when the pointer lock is lost without us asking (Esc pressed by the browser). */
   onLockLost: (() => void) | null = null;
   /** Fired on first user gesture (to unlock audio). */
@@ -40,6 +44,8 @@ export class Input {
 
   private settings: Settings;
   private readonly down = new Set<string>();
+  /** Actions held by on-screen buttons. */
+  private readonly virtual = new Set<ActionId>();
   private readonly codeToActions = new Map<string, ActionId[]>();
   private readonly edges: EdgeAction[] = [];
   private pendingEmote: EmoteId | '' = '';
@@ -52,6 +58,8 @@ export class Input {
     this.rebuild();
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
+    // iOS only unlocks audio from a finger going up
+    window.addEventListener('touchend', () => this.onGesture?.(), true);
     window.addEventListener('mousedown', (e) => this.onMouse(e, true));
     window.addEventListener('mouseup', (e) => this.onMouse(e, false));
     window.addEventListener('mousemove', (e) => this.onMove(e));
@@ -89,7 +97,7 @@ export class Input {
   }
 
   lock(): void {
-    if (this.locked) return;
+    if (this.locked || isTouch) return;
     try {
       const p = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
       if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -105,6 +113,7 @@ export class Input {
   }
 
   isDown(action: ActionId): boolean {
+    if (this.virtual.has(action)) return true;
     for (const code of this.settings.bindings[action] ?? []) if (this.down.has(code)) return true;
     return false;
   }
@@ -113,6 +122,26 @@ export class Input {
   drainEdges(): EdgeAction[] {
     if (!this.edges.length) return this.edges;
     return this.edges.splice(0, this.edges.length);
+  }
+
+  /** Holds / releases an action from an on-screen button. */
+  setVirtual(action: ActionId, on: boolean): void {
+    if (!on) {
+      this.virtual.delete(action);
+      return;
+    }
+    if (this.virtual.has(action)) return;
+    this.virtual.add(action);
+    if (this.enabled) for (const [a, bit] of HOLD_BUTTONS) if (a === action) this.tapped |= bit;
+  }
+
+  releaseVirtual(): void {
+    this.virtual.clear();
+    this.stickX = this.stickZ = 0;
+  }
+
+  pushEdge(a: EdgeAction): void {
+    this.edges.push(a);
   }
 
   queueEmote(id: EmoteId): void {
@@ -145,6 +174,8 @@ export class Input {
       if (this.isDown('back')) moveZ -= 1;
       if (this.isDown('right')) moveX += 1;
       if (this.isDown('left')) moveX -= 1;
+      moveX += this.stickX;
+      moveZ += this.stickZ;
     }
     this.tapped = 0;
     const emote = this.pendingEmote;
@@ -199,6 +230,7 @@ export class Input {
 
   private onMouse(e: MouseEvent, isDown: boolean): void {
     if (isDown) this.onGesture?.();
+    if (isTouch) return; // mouse events made up from taps
     if (!this.enabled && isDown) return;
     if (isDown && !this.locked && Input.isUiTarget(e)) return;
     this.press('Mouse' + e.button, isDown, e);
@@ -209,6 +241,12 @@ export class Input {
     // Some browsers report huge spikes when the pointer lock starts; clamp them.
     const mx = Math.max(-250, Math.min(250, e.movementX || 0));
     const my = Math.max(-250, Math.min(250, e.movementY || 0));
+    this.lookBy(mx, my);
+  }
+
+  /** Turns the head by a mouse-like delta in pixels. */
+  lookBy(mx: number, my: number): void {
+    if (!this.enabled) return;
     const s = 0.0022 * this.settings.sensitivity * (this.zoomed ? 0.32 * this.settings.zoomSensitivity : 1);
     const dx = -mx * s;
     const dy = -my * s * (this.settings.invertY ? -1 : 1);

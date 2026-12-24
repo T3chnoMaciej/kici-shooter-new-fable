@@ -1,5 +1,6 @@
 /** Kici-Shooter 67 HUD - THE NARRATOR KILL FEED: every frag told like a toddler picture book. Top right. */
 import type { WorldView } from '../../contracts';
+import { isTouch } from '../../platform';
 import { KF, type ClassId, type GameEvent, type L10n } from '../../../shared/types';
 import { narrateKill } from '../../../shared/texts';
 import { t, tr } from '../../i18n';
@@ -22,7 +23,7 @@ interface Entry {
   dying: boolean;
 }
 
-const MAX_ENTRIES = 5;
+const MAX_ENTRIES = isTouch ? 3 : 5; // phones: the jump button lives below
 const LIFE_S = 6;
 
 /** Appends `text` to `parent`, wrapping whole-word occurrences of the two names in coloured spans. textContent only. */

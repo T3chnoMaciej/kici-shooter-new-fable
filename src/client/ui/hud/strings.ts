@@ -18,6 +18,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
 
   // weapon
   'hud.reload': { pl: 'PRZEŁADUJ [{0}]', en: 'RELOAD [{0}]' },
+  'hud.reload.touch': { pl: 'PRZEŁADUJ', en: 'RELOAD' },
   'hud.reloading': { pl: 'Kot ładuje. Kot jest zajęty.', en: 'Cat reloads. Cat is busy.' },
   'hud.noammo': { pl: 'PUSTO. Zmień zabawkę.', en: 'EMPTY. Pick another toy.' },
   'hud.lowammo': { pl: 'mało chrupków', en: 'low on kibble' },
@@ -86,6 +87,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
 
   // emotes
   'hud.emote.title': { pl: 'Tańce', en: 'Dances' },
+  'hud.emote.hint.touch': { pl: 'stuknij minkę', en: 'tap a face' },
   'hud.emote.hint': { pl: 'rusz myszką, puść klawisz', en: 'move the mouse, release the key' },
 
   // scoreboard
@@ -112,6 +114,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
   'hud.death.hp': { pl: 'zostało mu {0} mleka', en: '{0} milk left' },
   'hud.death.hpdead': { pl: 'też już śpi', en: 'also napping now' },
   'hud.death.respawn': { pl: 'Pobudka za', en: 'Wake up in' },
+  'hud.death.cats.touch': { pl: 'zmień kota', en: 'change cat' },
   'hud.death.cats': { pl: 'zmień kota [{0}]', en: 'change cat [{0}]' },
   'hud.death.tip': { pl: 'Dobra rada:', en: 'Good advice:' },
   'hud.death.with': { pl: 'użył:', en: 'used:' },
@@ -149,6 +152,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
 
   // vote
   'hud.vote.title': { pl: 'Którą bajkę czytamy teraz?', en: 'Which story do we read next?' },
+  'hud.vote.hint.touch': { pl: 'Stuknij okładkę', en: 'Tap a cover' },
   'hud.vote.hint': { pl: 'Kliknij okładkę albo wciśnij 1, 2, 3', en: 'Click a cover or press 1, 2, 3' },
   'hud.vote.yours': { pl: 'twój głos', en: 'your vote' },
   'hud.vote.won': { pl: 'CZYTAMY!', en: 'WE READ THIS!' },

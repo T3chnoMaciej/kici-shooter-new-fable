@@ -5,6 +5,7 @@ import { LOADING_TIPS } from '../../../shared/texts';
 import type { BotLevel, MapDef } from '../../../shared/types';
 import type { OfflineSetup } from '../../contracts';
 import { registerStrings, t, tr } from '../../i18n';
+import { isTouch } from '../../platform';
 import type { Profile } from '../../store';
 import { CHECK, DICE, PAW, btn, clamp, h, pageFrame, segmented, slider, svg, type Child, type Screen, type ScreenCtx } from './common';
 import { mapCover, mapCoverStyle, mapDoodle } from './mapart';
@@ -205,9 +206,12 @@ export function playScreen(ctx: ScreenCtx): Screen {
   return { el: frame.el };
 }
 
+/** On a phone nobody wants advice about keys and mouse buttons. */
+const TIPS = isTouch ? LOADING_TIPS.filter((l) => !/klawisz|mysz|shift|ctrl/i.test(l.pl)) : LOADING_TIPS;
+
 /** Full-screen open-book spread shown while a map loads. */
 export function loadingPage(map: MapDef): HTMLElement {
-  const tip = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
+  const tip = TIPS[Math.floor(Math.random() * TIPS.length)];
   const vol = MAP_IDS.indexOf(map.id) + 1 || 67;
   const left = h(
     'div',

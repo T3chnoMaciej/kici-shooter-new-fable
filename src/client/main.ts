@@ -14,12 +14,15 @@ import { Engine } from './engine';
 import { Game } from './game';
 import { registerStrings, setLang, t } from './i18n';
 import { Input } from './input';
-import { PUBLIC_SERVER_URL, httpBase, loadToken, syncProfile } from './net/auth';
+import { httpBase, loadToken, syncProfile } from './net/auth';
 import { connectOnline, createOfflineClient } from './net/game-client';
+import { defaultServerUrl, isTouch } from './platform';
 import { MenuBackdrop, mountCatPreview } from './preview';
 import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile, type Settings } from './store';
+import { createTouch } from './touch';
 import { createHud } from './ui/hud';
 import { createMenus } from './ui/menus';
+import { mountOrientationGate } from './ui/orientation';
 
 interface DesktopBridge {
   isDesktop: boolean;
@@ -35,11 +38,6 @@ registerStrings({
   'app.connectFail': { pl: 'Nie udało się połączyć z serwerem.', en: 'Could not connect to the server.' },
   'app.webgl': { pl: 'Ta przeglądarka nie obsługuje WebGL. Kotek nie może rysować.', en: 'This browser does not support WebGL. Kitty cannot draw.' },
 });
-
-function defaultServerUrl(): string {
-  if (location.protocol === 'http:' || location.protocol === 'https:') return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-  return PUBLIC_SERVER_URL; // file:// = the desktop app: no page host, so the public server
-}
 
 function boot(): void {
   const params = new URLSearchParams(location.search);
@@ -73,7 +71,10 @@ function boot(): void {
   let audioUnlocked = false;
   let inMenu = true;
   input.onGesture = () => {
-    if (audioUnlocked) return;
+    if (audioUnlocked) {
+      if (isTouch) audio.unlock(); // iOS suspends audio on calls / app switches: any tap brings it back
+      return;
+    }
     audioUnlocked = true;
     audio.unlock();
     if (inMenu) audio.music('menu');
@@ -181,7 +182,7 @@ function boot(): void {
     connect: (url: string, token?: string): Promise<ILobby> => connectOnline(url, joinInfo(), token),
     startOnline: (client) => void beginMatch(client),
     fetchLeaderboard: async (serverUrl: string): Promise<LeaderboardEntry[]> => {
-      const base = (serverUrl || location.origin).replace(/^ws/, 'http').replace(/\/ws\/?$/, '').replace(/\/$/, '');
+      const base = (serverUrl || defaultServerUrl()).replace(/^ws/, 'http').replace(/\/ws\/?$/, '').replace(/\/$/, '');
       const res = await fetch(base + '/api/leaderboard');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = (await res.json()) as LeaderboardEntry[] | { entries: LeaderboardEntry[] };
@@ -210,12 +211,15 @@ function boot(): void {
   });
   hud.hide();
 
+  const touch = isTouch ? createTouch(document.querySelector<HTMLElement>('#hud-root .kh')!, { input, openChat: () => hud.openChat(), wheel: () => profile.wheel }) : null;
+
   game = new Game({
     engine,
     audio,
     hud,
     menus,
     input,
+    touch,
     getSettings: () => settings,
     getProfile: () => profile,
     saveProfile: (p) => {
@@ -225,6 +229,8 @@ function boot(): void {
     },
     onExit: (reason) => showMenu(reason),
   });
+
+  mountOrientationGate((portrait) => portrait && game.interrupt());
 
   // --- main loop -------------------------------------------------------------
   let last = performance.now();

@@ -2,6 +2,7 @@
 import type { Lang } from '../../../shared/types';
 import type { Quality } from '../../contracts';
 import { registerStrings, setLang, t } from '../../i18n';
+import { isTouch } from '../../platform';
 import { DEFAULT_BINDINGS, type ActionId, type Settings } from '../../store';
 import { add, btn, classHead, clear, h, pageFrame, segmented, slider, svg, tabBar, toggle, type Child, type Screen, type ScreenCtx } from './common';
 import { ACTION_GROUPS, actionName, keyName } from './keys';
@@ -31,6 +32,8 @@ registerStrings({
   's.fps': { pl: 'Pokaż FPS', en: 'Show FPS' },
   's.fps.h': { pl: 'Dla kotków, które lubią liczby.', en: 'For kitties who like numbers.' },
   's.sens': { pl: 'Czułość myszy', en: 'Mouse sensitivity' },
+  's.sens.touch': { pl: 'Czułość paluszka', en: 'Finger sensitivity' },
+  's.zoom.touch': { pl: 'Czułość paluszka w lunecie', en: 'Finger sensitivity in the scope' },
   's.zoom': { pl: 'Czułość w lunecie', en: 'Scoped sensitivity' },
   's.zoom.h': { pl: 'Mnożnik, kiedy patrzysz przez lunetę.', en: 'Multiplier while looking through the scope.' },
   's.invert': { pl: 'Odwróć oś Y', en: 'Invert Y axis' },
@@ -212,6 +215,15 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
   };
 
   const paintControls = (): void => {
+    const sens = t(isTouch ? 's.sens.touch' : 's.sens');
+    const zoom = t(isTouch ? 's.zoom.touch' : 's.zoom');
+    add(
+      panel,
+      row(sens, '', num('sensitivity', sens, 0.1, 3, 0.05, (v) => v.toFixed(2) + 'x')),
+      row(zoom, t('s.zoom.h'), num('zoomSensitivity', zoom, 0.2, 2, 0.05, (v) => v.toFixed(2) + 'x')),
+      row(t('s.invert'), t('s.invert.h'), flag('invertY', t('s.invert'))),
+    );
+    if (isTouch) return; // no keys on a phone
     const binds = h('div', { class: 'ksm-binds-wrap' });
     paintKeys = (): void => {
       clear(binds);
@@ -248,9 +260,6 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     });
     add(
       panel,
-      row(t('s.sens'), '', num('sensitivity', t('s.sens'), 0.1, 3, 0.05, (v) => v.toFixed(2) + 'x')),
-      row(t('s.zoom'), t('s.zoom.h'), num('zoomSensitivity', t('s.zoom'), 0.2, 2, 0.05, (v) => v.toFixed(2) + 'x')),
-      row(t('s.invert'), t('s.invert.h'), flag('invertY', t('s.invert'))),
       h('div', { class: 'ksm-keys-head' }, h('div', { class: 'ksm-set-label' }, h('b', { text: t('s.keys') }), h('small', { text: t('s.keys.h') })), reset),
       binds,
     );

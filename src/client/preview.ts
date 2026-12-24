@@ -112,6 +112,7 @@ export function mountCatPreview(canvas: HTMLCanvasElement, getState: () => { cla
     shadow.geometry.dispose();
     (shadow.material as THREE.Material).dispose();
     renderer.dispose();
+    renderer.forceContextLoss(); // phones allow only a handful of live WebGL contexts
   };
 }
 

@@ -5,6 +5,7 @@
  */
 import './fonts';
 import './hud.css';
+import './touch-hud.css';
 import './hud/strings';
 import type { HudDeps, HudFrame, IHud, WorldView } from '../contracts';
 import type { GameEvent, MapDef, MatchResult } from '../../shared/types';
