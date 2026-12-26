@@ -1815,12 +1815,23 @@
 
 /* ------------------------------------------------------------------ gamepad settings */
 .ksm-padstate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
   padding: 0.5em 0.9em;
   margin-bottom: 0.4em;
   font-size: 1.25em;
   background: var(--paper-shade);
   border: calc(var(--u) * 0.15) dashed var(--ink-soft);
   border-radius: 0.8em;
+}
+.ksm-padstate small {
+  font: 400 0.8em/1.15 var(--font-book);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 .ksm-padstate.is-on {
   background: #dff3e0;

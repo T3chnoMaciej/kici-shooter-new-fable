@@ -2,7 +2,7 @@
 import type { Lang } from '../../../shared/types';
 import type { Quality } from '../../contracts';
 import { registerStrings, setLang, t } from '../../i18n';
-import { isTouch } from '../../platform';
+import { isStandalone, isTouch } from '../../platform';
 import { padButtonName } from '../../pad-labels';
 import { DEFAULT_BINDINGS, DEFAULT_PAD, type ActionId, type PadAction, type Settings } from '../../store';
 import { add, btn, classHead, clear, h, pageFrame, segmented, slider, svg, tabBar, toggle, type Child, type Screen, type ScreenCtx } from './common';
@@ -16,7 +16,10 @@ registerStrings({
   's.tab.controls': { pl: 'Sterowanie', en: 'Controls' },
   's.tab.pad': { pl: 'Kontroler', en: 'Gamepad' },
   's.pad.on': { pl: 'Kontroler działa. Lewa gałka chodzi, prawa patrzy, Options to pauza.', en: 'The controller works. Left stick walks, right stick looks, Options pauses.' },
-  's.pad.off': { pl: 'Kontroler PS5: przytrzymaj Create i PS, aż zamruga. Sparuj go w ustawieniach Bluetooth telefonu, wróć do gry i naciśnij dowolny przycisk.', en: 'PS5 controller: hold Create and PS until it blinks. Pair it in the Bluetooth settings of the phone, come back to the game and press any button.' },
+  's.pad.off': { pl: 'Gra nie widzi jeszcze kontrolera. Sparowany? Stuknij palcem w to pole, a potem naciśnij ✕ na kontrolerze (nie PS).', en: 'The game does not see a controller yet. Paired already? Tap this box with a finger, then press ✕ on the controller (not PS).' },
+  's.pad.pair': { pl: 'Parowanie: przytrzymaj Create i PS, aż zamruga, i wybierz go w ustawieniach Bluetooth.', en: 'Pairing: hold Create and PS until it blinks, then pick it in the Bluetooth settings.' },
+  's.pad.none': { pl: 'Ta przeglądarka nie oddaje grze kontrolerów. Na iPhonie wyłącza je na przykład Tryb blokady (Ustawienia > Prywatność i ochrona).', en: 'This browser gives the game no controllers. On an iPhone Lockdown Mode switches them off, for example (Settings > Privacy & Security).' },
+  's.pad.diag': { pl: 'Dla mechanika: {0}', en: 'For the mechanic: {0}' },
   's.pad.sens': { pl: 'Czułość gałki', en: 'Stick sensitivity' },
   's.pad.assist': { pl: 'Pomoc w celowaniu', en: 'Aim assist' },
   's.pad.assist.h': { pl: 'Gałka zwalnia na kotku. Celujesz dalej Ty.', en: 'The stick slows down on a kitty. You still do the aiming.' },
@@ -285,13 +288,36 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     );
   };
 
+  /** Live: what the browser hands over right now. A real button, because on iOS a tap is what gives the page the pad. */
+  const padStatus = (): HTMLElement => {
+    const say = h('span');
+    const more = h('small');
+    const box = h('button', { class: 'ksm-book ksm-padstate', attrs: { type: 'button' } }, say, more);
+    const look = (): void => {
+      let pads: Gamepad[] = [];
+      let api = typeof navigator.getGamepads === 'function' ? 'ok' : 'brak';
+      try {
+        if (api === 'ok') pads = Array.from(navigator.getGamepads()).filter((g): g is Gamepad => !!g);
+      } catch (err) {
+        api = err instanceof Error ? err.name : 'error';
+      }
+      const g = pads.find((p) => p.buttons.length >= 10);
+      const down = g ? g.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [padButtonName(i)] : [])).join(' ') : '';
+      const text = t(api !== 'ok' ? 's.pad.none' : g ? 's.pad.on' : 's.pad.off') + (down ? ' ' + down : '');
+      const os = /OS (\d+[_.\d]*) like Mac|Version\/([\d.]+)|Android ([\d.]+)/.exec(navigator.userAgent)?.[0] ?? '?';
+      const diag =
+        (g || api !== 'ok' ? '' : t('s.pad.pair') + ' ') +
+        t('s.pad.diag', [`API ${api}`, `pady ${pads.length}`, ...pads.map((p) => `${p.id} / ${p.mapping || 'raw'} / ${p.buttons.length}+${p.axes.length}`), `fokus ${document.hasFocus() ? 1 : 0}`, isStandalone ? 'app' : 'www', os].join(', '));
+      if (say.textContent !== text) say.textContent = text;
+      if (more.textContent !== diag) more.textContent = diag;
+      box.classList.toggle('is-on', !!g);
+    };
+    look();
+    const timer = window.setInterval(() => (box.isConnected ? look() : window.clearInterval(timer)), 100);
+    return box;
+  };
+
   const paintPad = (): void => {
-    let on = false;
-    try {
-      on = Array.from(navigator.getGamepads?.() ?? []).some((g) => !!g && g.buttons.length >= 10);
-    } catch {
-      /* gamepads are blocked on this page */
-    }
     const binds = h('div', { class: 'ksm-binds ksm-padbinds' });
     for (const i of PAD_ORDER) {
       const pick = select<PadAction>(
@@ -317,7 +343,7 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     });
     add(
       panel,
-      h('p', { class: 'ksm-book ksm-padstate' + (on ? ' is-on' : ''), text: t(on ? 's.pad.on' : 's.pad.off') }),
+      padStatus(),
       row(t('s.pad.sens'), '', num('padSens', t('s.pad.sens'), 0.3, 2.5, 0.05, (v) => v.toFixed(2) + 'x')),
       row(t('s.pad.assist'), t('s.pad.assist.h'), flag('padAssist', t('s.pad.assist'))),
       row(t('s.pad.rumble'), t('s.pad.rumble.h'), flag('padRumble', t('s.pad.rumble'))),
