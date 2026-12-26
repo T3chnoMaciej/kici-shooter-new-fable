@@ -247,6 +247,44 @@ async function voteExit() {
   await page.context().close();
 }
 
+/** Thumbs: a far push sprints, crouch and aim end it, a push ends a latched aim. */
+async function thumbs() {
+  const page = await newPhone('thumbs', 'autostart=1&map=karton&bots=2&level=kociak&lang=pl&time=60');
+  const me = `${GAME}.client.view.local`;
+  await waitFor(page, `${PHASE} === "live" && ${me} && ${me}.alive`, 40000, 'thumbs: live');
+  // made-up touch events: DevTools cannot lift one finger while another one stays down
+  const finger = (type, p) => page.evaluate(([kind, q]) => {
+    const down = (window.__fingers ??= new Map());
+    const target = down.get(q.id)?.target ?? document.elementFromPoint(q.x, q.y);
+    const touch = new Touch({ identifier: q.id, target, clientX: q.x, clientY: q.y });
+    if (kind === 'touchend') down.delete(q.id);
+    else down.set(q.id, touch);
+    const touches = [...down.values()];
+    target.dispatchEvent(new TouchEvent(kind, { touches, targetTouches: touches, changedTouches: [touch], bubbles: true, cancelable: true }));
+  }, [type, p]);
+  const stick = (y) => ({ x: 92, y, id: 1 });
+  const at = async (sel) => { const r = await page.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 2 }; };
+  const [crouch, aim] = [await at('.kt-crouch'), await at('.kt-alt')];
+  const push = async () => { for (const y of [270, 230, 208]) await finger('touchmove', stick(y)); await page.waitForTimeout(250); };
+  const tap = async (b) => { await finger('touchstart', b); await finger('touchend', b); await finger('touchmove', stick(207)); await finger('touchmove', stick(208)); await page.waitForTimeout(250); };
+  await finger('touchstart', stick(300));
+  await push();
+  await want(page, `${me}.core.sprint || !${me}.alive`, 'thumbs: a far push does not sprint');
+  await shot(page, 'thumb-sprint');
+  await tap(crouch);
+  await want(page, `(!${me}.core.sprint && ${me}.core.crouch > 0.9) || !${me}.alive`, 'thumbs: crouch does not end the sprint');
+  await finger('touchmove', stick(290));
+  await push();
+  await want(page, `(${me}.core.sprint && ${me}.core.crouch < 0.1) || !${me}.alive`, 'thumbs: no sprint out of a crouch');
+  await tap(aim);
+  await want(page, `(${me}.core.aim > 0.5 && !${me}.core.sprint) || !${me}.alive`, 'thumbs: the magnifier does not aim out of a sprint');
+  await finger('touchmove', stick(290));
+  await push();
+  await want(page, `(${me}.core.sprint && !${me}.core.zoom) || !${me}.alive`, 'thumbs: a push does not end the aim');
+  await finger('touchend', stick(208));
+  await page.context().close();
+}
+
 /** PS5 pad on a phone: menus, guns, a fight, the vote, unplugging. */
 async function gamepad() {
   const page = await newPhone('pad', 'lang=pl', () => {
@@ -361,7 +399,7 @@ async function menus() {
 try {
   if (scenario === 'menus' || scenario === 'all') await menus();
   if (scenario === 'phone' || scenario === 'all') {
-    await Promise.all([voteExit(), gamepad()]);
+    await Promise.all([voteExit(), gamepad(), thumbs()]);
   }
   if (scenario === 'offline' || scenario === 'all') {
     const maps = (opt.maps ?? 'pokoj,kuchnia,plac,karton,kosmos').split(',');

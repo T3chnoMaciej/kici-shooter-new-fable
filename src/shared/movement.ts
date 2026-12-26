@@ -105,6 +105,7 @@ export function stepMovement(core: PlayerCore, cmd: InputCmd, world: CollisionWo
     !aims &&
     (buttons & (BTN.FIRE | BTN.CROUCH | BTN.WALK)) === 0 &&
     crouch < 0.5 &&
+    core.burstLeft === 0 && // a shot asked for during the sprint comes out first
     (core.onGround || core.sprint === true);
   core.sprint = sprint;
   if (sprint) {

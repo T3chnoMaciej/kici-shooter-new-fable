@@ -290,6 +290,11 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   // a gun is still on its way up right after a sprint; paws, throws and mines are not
   const raising = (core.sprintT ?? 0) > 0 && (def.kind === 'hitscan' || def.kind === 'projectile');
   const ready = core.fireCd <= 0 && !raising;
+  // a quick click during a sprint still means a shot: it waits for the gun (and holds the sprint back) instead of getting lost
+  if (raising && firePressed && !empty && def.spinUpS === 0) {
+    core.burstLeft = def.burst > 1 ? def.burst : 1;
+    if (def.burst > 1) core.shots = 0;
+  }
   let trigger = false;
   if (def.burst > 1) {
     if (core.burstLeft > 0) {
@@ -302,7 +307,7 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   } else if (def.spinUpS > 0) {
     trigger = fireHeld && core.spin >= 1 && ready;
   } else if (def.auto) {
-    trigger = fireHeld && ready;
+    trigger = (fireHeld || core.burstLeft > 0) && ready;
   } else if (firePressed) {
     if (ready) trigger = true;
     else if (core.fireCd <= SEMI_BUFFER_TICKS) core.burstLeft = 1; // buffer the click

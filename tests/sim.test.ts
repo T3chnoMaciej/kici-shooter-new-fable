@@ -32,7 +32,7 @@ import {
 import { CLASSES, CLASS_IDS, WEAPONS } from '../src/shared/defs';
 import { box, defaultTheme, perimeter, pickup, spawn } from '../src/shared/maps/kit';
 import { Rng, pitchTo, v3, yawTo } from '../src/shared/math';
-import { createPlayerCore, eyePosition, newStepOutput, resetStepOutput, viewDir } from '../src/shared/player-step';
+import { createPlayerCore, eyePosition, newStepOutput, resetStepOutput, stepPlayer, viewDir } from '../src/shared/player-step';
 import { GameSim } from '../src/shared/sim';
 import { BTN, EMOTES, KF, PF, PW, SLOT } from '../src/shared/types';
 import type { ClassId, Cosmetics, GameEvent, InputCmd, MapDef, PickupKind, PlayerCore, StepOutput, Vec3 } from '../src/shared/types';
@@ -205,6 +205,29 @@ describe('weapon-step', () => {
       expect(c.maxJumps).toBe(cls.maxJumps);
       expect(c.switchTo).toBe(-1);
       expect(c.weapon).toBe(0);
+    }
+  });
+
+  it('a click in full sprint: exactly one shot (or burst) as soon as the gun is up, none later on its own', () => {
+    const sim = mk();
+    for (const cls of CLASS_IDS) {
+      if (cls === 'babel') continue; // the yarn minigun has to spin up first
+      for (const click of [1, 5]) {
+        const core = createPlayerCore(cls);
+        core.pos = { x: 5, y: 0, z: 30 };
+        const out = newStepOutput();
+        const shots: number[] = [];
+        for (let t = 0; t < 160; t++) {
+          const fire = t >= 40 && t < 40 + click ? BTN.FIRE : 0;
+          resetStepOutput(out);
+          stepPlayer(core, { seq: t, moveX: 0, moveZ: 1, yaw: 0, pitch: 0, buttons: (t < 110 ? BTN.SPRINT : 0) | fire, weapon: 0, emote: '', viewTick: -1 }, sim.world, out);
+          for (let i = 0; i < out.fires.length; i++) shots.push(t);
+          if (t === 39 || t === 80) expect(core.sprint).toBe(true); // and the held sprint goes on after it
+        }
+        expect(shots.length).toBe(WEAPONS[CLASSES[cls].loadout[0]].burst);
+        expect(shots[0]).toBeLessThan(53);
+        expect(shots[shots.length - 1]).toBeLessThan(65);
+      }
     }
   });
 

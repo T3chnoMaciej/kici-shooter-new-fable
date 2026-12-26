@@ -1421,7 +1421,7 @@ export class BotManager implements IBotManager {
       }
       if (b.action === '') {
         // spin the minigun up early, scope the laser and stand still for the shot
-        if (def.spinUpS > 0 && tick - b.seenT < 180) buttons |= BTN.ALT;
+        if (def.spinUpS > 0 && vis) buttons |= BTN.ALT;
         if (isScope(def) && vis && d > 10 && core.weapon === b.wantSlot) {
           buttons |= BTN.ALT;
           if (core.fireCd <= 24 && core.reloadT === 0 && core.ammo[core.weapon] > 0 && tick >= b.unstuckUntil) {

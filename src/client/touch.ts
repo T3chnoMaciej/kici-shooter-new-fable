@@ -129,6 +129,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   tag('.kh-wheel-slot', 'wheel#');
 
   let altToggle = false;
+  let runBlocked = false;
   let altShown = '';
   let lastWeapon = '';
   let lastPhase = '';
@@ -157,12 +158,26 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     input.stickZ = go ? -dy / len : 0;
     input.setVirtual('walk', go && d < STICK_WALK);
     stick.classList.toggle('is-walk', go && d < STICK_WALK);
-    const run = d > (input.isDown('sprint') ? STICK_SPRINT_OFF : STICK_SPRINT) && -dy > Math.abs(dx);
-    if (run) setCrouch(false); // nobody runs on their belly
+    const was = input.isDown('sprint');
+    if (d < STICK_SPRINT_OFF) runBlocked = false;
+    const run = !runBlocked && d > (was ? STICK_SPRINT_OFF : STICK_SPRINT) && -dy > Math.abs(dx);
+    if (run && !was) {
+      // the push wins over whatever was latched before it
+      setCrouch(false);
+      setAlt(false);
+    }
     input.setVirtual('sprint', run);
     stick.classList.toggle('is-sprint', run);
   };
+  /** Crouch or aim tapped in full sprint: it ends, and the thumb has to come back before the next one. */
+  const stopRun = (): void => {
+    if (!input.isDown('sprint')) return;
+    runBlocked = true;
+    input.setVirtual('sprint', false);
+    stick.classList.remove('is-sprint');
+  };
   const dropStick = (): void => {
+    runBlocked = false;
     input.stickX = input.stickZ = 0;
     input.setVirtual('walk', false);
     input.setVirtual('sprint', false);
@@ -188,7 +203,10 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     aimKnob.style.transform = '';
   };
   const doTap = (id: string): void => {
-    if (id === 'crouch') setCrouch(!input.isDown('crouch'));
+    if (id === 'crouch') {
+      stopRun();
+      setCrouch(!input.isDown('crouch'));
+    }
     else if (id.startsWith('slot')) input.pushEdge(id as EdgeAction);
     else {
       // pressed and released at once: Input keeps it for exactly one tick
@@ -224,8 +242,10 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     else if (TAP.has(id)) {
       f.tap = id;
       f.role = 'look';
-    } else if (id === 'alt' && altToggle) setAlt(!input.isDown('alt'));
-    else if (HOLD.has(id)) {
+    } else if (id === 'alt' && altToggle) {
+      stopRun();
+      setAlt(!input.isDown('alt'));
+    } else if (HOLD.has(id)) {
       f.action = id as ActionId;
       input.setVirtual(f.action, true);
     } else if (EDGE.has(id)) input.pushEdge(id as EdgeAction);

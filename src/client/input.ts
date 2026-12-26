@@ -301,6 +301,7 @@ export class Input {
 
   private onWheel(e: WheelEvent): void {
     if (!this.enabled || !this.locked) return;
-    this.edges.push(e.deltaY > 0 ? 'wheelDown' : 'wheelUp');
+    const d = e.deltaY || e.deltaX; // Shift (the sprint) may turn the wheel sideways
+    if (d) this.edges.push(d > 0 ? 'wheelDown' : 'wheelUp');
   }
 }
