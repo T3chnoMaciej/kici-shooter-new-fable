@@ -71,6 +71,17 @@ const CFG: Record<WeaponId, ViewCfg> = {
 
 const ACT_S: Record<Kind, number> = { gun: 0, dual: 0, melee: 0.36, throw: 0.42, place: 0.5, flick: 0.2 };
 
+const _box = new THREE.Box3();
+/** Height of a weapon mesh above its grip. */
+function topOf(mesh: THREE.Object3D): number {
+  const parent = mesh.parent;
+  mesh.removeFromParent();
+  mesh.updateWorldMatrix(false, true);
+  _box.setFromObject(mesh);
+  parent?.add(mesh);
+  return Number.isFinite(_box.max.y) ? _box.max.y : 0.13;
+}
+
 function clamp(x: number, a: number, b: number): number {
   return x < a ? a : x > b ? b : x;
 }
@@ -253,6 +264,10 @@ class ViewModel implements IViewModel {
   private shownKit = '';
   /** Looking through an attached sight: the gun moves to the middle. */
   private adsB = 0;
+  /** Top of the shown gun (weapon-local): without a sight the eye looks just over it. */
+  private gunTop = 0.13;
+  /** Running with the gun down. */
+  private runB = 0;
   private cfg: ViewCfg | null = null;
   private def: WeaponDef | null = null;
   private mesh: THREE.Object3D | null = null;
@@ -443,6 +458,8 @@ class ViewModel implements IViewModel {
     this.mesh = mesh;
     this.gun.add(mesh);
     this.gun.scale.setScalar(cfg.scale);
+    // a paw holding on from above needs room under the eye too
+    this.gunTop = sightLine(id, kit) ?? topOf(mesh) * cfg.scale + (cfg.over ? 0.1 : 0.012);
     if (cfg.kind === 'dual') {
       this.meshL = this.getMesh(id, skin, 1);
       this.gunL.add(this.meshL);
@@ -484,12 +501,13 @@ class ViewModel implements IViewModel {
     this.danceB += ((input.dance67 ? 1 : 0) - this.danceB) * damp(input.dance67 ? 15 : 10, dt);
     if (this.danceB > 0.002) this.danceT += dt;
     const db = this.danceB < 0.002 ? 0 : this.danceB;
-    const wantZoom = input.zoom && def !== null && def.zoomFov > 0;
+    const wantZoom = input.zoom && input.scope;
     this.zoomB += ((wantZoom ? 1 : 0) - this.zoomB) * damp(16, dt);
-    const sight = id && !wantZoom && input.zoom ? sightLine(id) : null;
-    this.adsB += ((sight !== null ? 1 : 0) - this.adsB) * damp(18, dt);
+    this.adsB += ((input.zoom && !input.scope && has ? 1 : 0) - this.adsB) * damp(18, dt);
     if (this.adsB < 0.002) this.adsB = 0;
     const calm = 1 - 0.8 * this.adsB;
+    this.runB += ((input.sprint && has ? 1 : 0) - this.runB) * damp(13, dt);
+    if (this.runB < 0.002) this.runB = 0;
 
     const sp = Math.min(input.speed / 6.2, 1.5);
     this.bobAmp += ((input.onGround ? sp : 0) - this.bobAmp) * damp(9, dt);
@@ -557,11 +575,22 @@ class ViewModel implements IViewModel {
     let rz = cfg.rot[2] + drop * 0.22;
     if (this.adsB > 0 && id) {
       const k = this.adsB;
-      const y = -(sightLine(id) ?? 0.13);
-      px += (0 - px) * k;
-      py += (y - drop * 0.42 - py) * k;
+      // two bottles part to the left and right, claws are only raised; everything else moves under the eye
+      const centre = kind === 'gun';
+      px += ((centre ? 0 : px * 0.62) - px) * k;
+      py += ((centre ? -this.gunTop : py + 0.03) - drop * 0.42 - py) * k;
       rx += (-drop * 0.28 - rx) * k;
       ry += (0 - ry) * k;
+    }
+    if (this.runB > 0) {
+      // gun across the chest, muzzle to the side, pumping with the steps
+      const k = this.runB;
+      const step = Math.sin(this.bobPhase);
+      ry += 0.62 * k;
+      rz += (0.28 + step * 0.05) * k;
+      rx -= 0.2 * k;
+      px += (step * 0.022 - 0.045) * k;
+      py -= (0.05 + Math.abs(Math.cos(this.bobPhase)) * 0.022) * k;
     }
 
     // --- reload ---

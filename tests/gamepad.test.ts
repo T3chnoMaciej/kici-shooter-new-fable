@@ -4,6 +4,7 @@ import { aimAssist } from '../src/client/aim-assist';
 import { newPadState, readPad, stickPush } from '../src/client/gamepad';
 import { pickNext } from '../src/client/pad-nav';
 import type { WorldView } from '../src/client/contracts';
+import { DEFAULT_PAD, defaultSettings, loadSettings, type Settings } from '../src/client/store';
 import { PF } from '../src/shared/types';
 
 const btns = (n: number, down: number[] = []): { pressed: boolean; value: number }[] => Array.from({ length: n }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 }));
@@ -72,5 +73,44 @@ describe('aim assist', () => {
     expect(aimAssist(view(0, -10), eye, 0, 0, new Set(), 0.016)).toBeNull();
     expect(aimAssist(view(0, -10, 0), eye, 0, 0, seen, 0.016)).toBeNull();
     expect(aimAssist(view(0, -10, PF.ALIVE | PF.BOXED), eye, 0, 0, seen, 0.016)).toBeNull();
+  });
+});
+
+describe('controls saved before the sprint existed', () => {
+  const load = (change: (s: Settings) => void): Settings => {
+    const s = defaultSettings() as Omit<Settings, 'controls'> & { controls?: number } as Settings;
+    delete (s as Partial<Settings>).controls;
+    delete (s.bindings as Partial<Settings['bindings']>).sprint;
+    s.bindings.walk = ['ShiftLeft'];
+    s.pad[10] = 'emote67';
+    s.pad[15] = 'camera';
+    change(s);
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => JSON.stringify(s), setItem: () => {} };
+    return loadSettings();
+  };
+
+  it('Shift and L3 become the sprint, the rest moves over', () => {
+    const s = load(() => {});
+    expect([s.bindings.sprint, s.bindings.walk]).toEqual([['ShiftLeft'], ['KeyZ']]);
+    expect(s.pad).toEqual(DEFAULT_PAD);
+  });
+
+  it('keys the player had moved stay where they are', () => {
+    const s = load((o) => {
+      o.bindings.walk = ['KeyN'];
+      o.bindings.jump = ['Space', 'ShiftLeft'];
+      o.pad[10] = 'reload';
+    });
+    expect([s.bindings.sprint, s.bindings.walk, s.bindings.jump]).toEqual([[], ['KeyN'], ['Space', 'ShiftLeft']]);
+    expect(s.pad[10]).toBe('reload');
+  });
+
+  it('once only: a sprint taken off L3 afterwards stays off', () => {
+    const s = load((o) => {
+      o.controls = 2;
+      o.bindings.sprint = [];
+    });
+    expect(s.pad[10]).toBe('emote67');
+    expect(s.bindings.sprint).toEqual([]);
   });
 });

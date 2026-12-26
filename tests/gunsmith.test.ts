@@ -9,7 +9,7 @@ import { copyPlayerCore, createPlayerCore, newStepOutput, resetPlayerCore, reset
 import { parseClient, encodeClient } from '../src/shared/protocol';
 import { GameSim } from '../src/shared/sim';
 import { BTN, SLOT, type ClientMsg, type PlayerCore } from '../src/shared/types';
-import { currentSpread, stepWeapons } from '../src/shared/weapon-step';
+import { aimFov, currentSpread, isScope, stepWeapons } from '../src/shared/weapon-step';
 import { forceXmas } from '../src/shared/xmas';
 
 forceXmas(false);
@@ -92,12 +92,12 @@ describe('a tuned gun in the paws', () => {
     const good = resetPlayerCore({} as PlayerCore, 'psotka', { miauk47: FULL });
     plain.vel.x = good.vel.x = 6.2;
     expect(currentSpread(good)).toBeLessThan(currentSpread(plain) * 0.45);
-    const hip = currentSpread(good);
-    hold(good, BTN.ALT, 1);
-    expect(good.zoom).toBe(true);
-    expect(currentSpread(good)).toBeCloseTo(hip * 0.5, 9);
-    hold(plain, BTN.ALT, 1);
-    expect(plain.zoom).toBe(false);
+    const [hipGood, hipPlain] = [currentSpread(good), currentSpread(plain)];
+    hold(good, BTN.ALT, 60);
+    hold(plain, BTN.ALT, 60);
+    expect([good.zoom, plain.zoom]).toEqual([true, true]);
+    expect(currentSpread(plain)).toBeCloseTo(hipPlain * 0.55, 9);
+    expect(currentSpread(good)).toBeCloseTo(hipGood * 0.55 * 0.6, 9);
   });
 
   it('holds the bigger bowl and reloads it full', () => {
@@ -118,6 +118,40 @@ describe('a tuned gun in the paws', () => {
     copyPlayerCore(b, a);
     expect(b.kits![0]).toBe('');
     expect(currentSpread(a)).toBe(currentSpread(createPlayerCore('psotka')));
+  });
+});
+
+describe('aiming', () => {
+  const out = newStepOutput();
+  const tick = (c: PlayerCore, buttons: number, seq: number): void => {
+    resetStepOutput(out);
+    stepWeapons(c, { seq, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons, weapon: c.weapon, emote: '', viewTick: -1 }, out);
+    c.lastButtons = buttons;
+  };
+
+  it('every gun can aim, and that always helps; cucumbers, herrings and poop cannot', () => {
+    for (const d of Object.values(WEAPONS)) {
+      const gun = d.kind === 'hitscan' || d.kind === 'projectile';
+      expect(d.zoomFov > 0).toBe(gun);
+      if (gun && !isScope(d)) expect(d.zoomSpread!).toBeLessThan(1);
+    }
+    expect(Object.values(WEAPONS).filter(isScope).map((d) => d.id)).toEqual(['laser']);
+    expect(aimFov(WEAPONS.laser, 110)).toBe(22);
+    expect(aimFov(WEAPONS.miauk47, 70)).toBeLessThan(70);
+  });
+
+  it('the sights come up and go down gradually, a reload puts them away', () => {
+    const c = createPlayerCore('psotka');
+    tick(c, BTN.ALT, 1);
+    expect(c.aim).toBeGreaterThan(0);
+    expect(c.aim).toBeLessThan(0.2);
+    for (let i = 2; i < 30; i++) tick(c, BTN.ALT, i);
+    expect(c.aim).toBe(1);
+    c.ammo[0] = 3;
+    tick(c, BTN.ALT | BTN.RELOAD, 40);
+    tick(c, BTN.ALT, 41);
+    expect(c.zoom).toBe(false);
+    expect(c.aim).toBeLessThan(1);
   });
 });
 

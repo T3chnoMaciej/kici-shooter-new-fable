@@ -1,11 +1,8 @@
 /** Kici-Shooter 67 HUD - crosshair styles, MLG hit marker and the laser scope overlay. */
 import type { HudFrame } from '../../contracts';
-import { activeWeapon } from '../../../shared/weapon-step';
+import { activeWeapon, aimFov, isScope } from '../../../shared/weapon-step';
 import { add, anim, h, ico, type HudCtx } from './dom';
 import { ICON_BURST, ICON_PAW } from './icons';
-
-/** Sights narrower than this get the round scope overlay. */
-const SCOPE_FOV = 40;
 
 export interface Crosshair {
   el: HTMLElement;
@@ -50,14 +47,14 @@ export function createCrosshair(ctx: HudCtx): Crosshair {
     const s = ctx.settings;
     const local = frame.view.local;
     const core = local ? local.core : null;
-    const zoomFov = core && core.zoom ? (activeWeapon(core)?.zoomFov ?? 0) : 0;
-    // a bottle cap sight is no telescope: the normal crosshair stays
-    const scoped = !!local && local.alive && zoomFov > 0 && zoomFov < SCOPE_FOV && !hidden;
+    const def = core && core.zoom ? activeWeapon(core) : undefined;
+    // sights are no telescope: the normal crosshair stays
+    const scoped = !!local && local.alive && !!def && isScope(def) && !hidden;
     if (scoped !== lastScope) {
       lastScope = scoped;
       scope.classList.toggle('kh-off', !scoped);
     }
-    const hide = hidden || scoped || !local || !local.alive;
+    const hide = hidden || scoped || !local || !local.alive || core?.sprint === true;
     if (hide !== lastHidden) {
       lastHidden = hide;
       el.classList.toggle('is-hidden', hide);
@@ -73,7 +70,7 @@ export function createCrosshair(ctx: HudCtx): Crosshair {
     }
     if (hide || lastType !== 'dynamic' || !local) return;
     // spread half-angle -> pixels on screen (vertical FOV from settings)
-    const pxPerRad = vh / 2 / Math.tan(((zoomFov || s.fov) * Math.PI) / 360);
+    const pxPerRad = vh / 2 / Math.tan(((def ? Math.min(s.fov, aimFov(def, s.fov)) : s.fov) * Math.PI) / 360);
     let gap = Math.tan(Math.min(0.6, local.spread)) * pxPerRad + 3;
     gap = Math.round(Math.min(vh * 0.2, Math.max(4, gap)) * 2) / 2;
     if (gap !== lastGap) {

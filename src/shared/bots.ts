@@ -19,7 +19,7 @@ import { BOT_NAMES, XMAS_BOT_NAMES, botChat } from './texts';
 import type { BotChatSituation } from './texts';
 import { BTN, PF, PW, SLOT } from './types';
 import type { AbilityId, BotLevel, ClassId, Cosmetics, EmoteId, HatId, InputCmd, MapDef, MatchPhase, PickupKind, PlayerCore, SkinId, Vec3, WeaponDef, WeaponId } from './types';
-import { shotRecoil } from './weapon-step';
+import { isScope, shotRecoil } from './weapon-step';
 import { xmasActive } from './xmas';
 
 /** Heavy thinking interval in ticks. */
@@ -50,15 +50,26 @@ interface Skill {
   retreatHp: number;
   /** Fraction of the spray pattern that is countered. */
   recoilComp: number;
+  /** Damage multiplier against people (bots among themselves always hit in full). */
+  harm: number;
+  /** At most this many bots pick the same person at once; the others look for somebody else. */
+  crowd: number;
+  /** Ticks on the trigger and ticks of catching breath, each stretched at random by up to a half. [0, 0] = never lets go. */
+  burst: readonly [number, number];
   lvlLo: number;
   lvlHi: number;
 }
 
 const DEG = Math.PI / 180;
+/**
+ * Tuned against people, not against each other: kociak lets a beginner win, dachowiec is an even fight for somebody
+ * who plays shooters, sigma is for those who ask for it. What makes a bot unfair is seven of them turning on one
+ * player at once and never letting go of the trigger, so `crowd` and `burst` matter more than the aim.
+ */
 const SKILLS: Record<BotLevel, Skill> = {
-  kociak: { reactT: 33, turnRate: 300 * DEG, stiff: 7, noise: 0.07, headChance: 0.06, memoryT: 90, abilityChance: 0.25, fishChance: 0.008, retreatHp: 0.2, recoilComp: 0, lvlLo: 1, lvlHi: 12 },
-  dachowiec: { reactT: 19, turnRate: 480 * DEG, stiff: 10, noise: 0.034, headChance: 0.25, memoryT: 200, abilityChance: 0.7, fishChance: 0.035, retreatHp: 0.33, recoilComp: 0, lvlLo: 6, lvlHi: 28 },
-  sigma: { reactT: 10, turnRate: 720 * DEG, stiff: 14, noise: 0.016, headChance: 0.55, memoryT: 320, abilityChance: 0.95, fishChance: 0.06, retreatHp: 0.4, recoilComp: 0.7, lvlLo: 20, lvlHi: 40 },
+  kociak: { reactT: 50, turnRate: 210 * DEG, stiff: 5, noise: 0.1, headChance: 0, memoryT: 60, abilityChance: 0.15, fishChance: 0.003, retreatHp: 0.1, recoilComp: 0, harm: 0.5, crowd: 1, burst: [8, 40], lvlLo: 1, lvlHi: 8 },
+  dachowiec: { reactT: 34, turnRate: 300 * DEG, stiff: 7, noise: 0.07, headChance: 0.05, memoryT: 90, abilityChance: 0.25, fishChance: 0.008, retreatHp: 0.2, recoilComp: 0, harm: 0.85, crowd: 2, burst: [18, 17], lvlLo: 5, lvlHi: 24 },
+  sigma: { reactT: 24, turnRate: 420 * DEG, stiff: 9, noise: 0.045, headChance: 0.15, memoryT: 160, abilityChance: 0.5, fishChance: 0.02, retreatHp: 0.3, recoilComp: 0, harm: 0.9, crowd: 3, burst: [26, 12], lvlLo: 20, lvlHi: 40 },
 };
 
 /** Preferred fighting distance [min, max] per weapon (metres). */
@@ -263,9 +274,17 @@ export class BotManager implements IBotManager {
       cosmetics: this.pickCosmetics(),
       bot: true,
       level: sk.lvlLo + rng.int(sk.lvlHi - sk.lvlLo + 1),
+      harm: sk.harm,
     });
     this.bots.push(new Bot(id, new Rng(hash32(this.seed, id, 0x67)), id % THINK));
     return id;
+  }
+
+  /** How many bots already have this person in their sights. */
+  private chasers(id: number): number {
+    let n = 0;
+    for (const b of this.bots) if (b.tgt === id && b.vis) n++;
+    return n;
   }
 
   removeBot(): boolean {
@@ -695,6 +714,7 @@ export class BotManager implements IBotManager {
       const dxz = Math.sqrt(dx * dx + dz * dz);
       const inCone = dxz < 0.01 || (dx * fx + dz * fz) / dxz > CONE_COS;
       if (!(inCone || d < 6 || cur || (hurt && d < 45))) continue;
+      if (!o.bot && !cur && !hurt && d > 4 && this.chasers(o.id) >= sk.crowd) continue;
       if (n < MAX_CAND) {
         cand[n] = o;
         candS[n] = d - (cur ? 8 : 0) - (o.hp < 40 ? 4 : 0) + (inCone ? 0 : 5);
@@ -979,7 +999,7 @@ export class BotManager implements IBotManager {
       if (tick >= b.jumpAt) {
         const hoppy = core.classId === 'zmyk' || core.classId === 'cien';
         b.jumpAt = tick + (hoppy ? 45 + rng.int(100) : 150 + rng.int(300));
-        if (wdef.zoomFov === 0 && d > 2.5) b.doJump = true;
+        if (!isScope(wdef) && d > 2.5) b.doJump = true;
       }
       if (tick >= b.crouchUntil + 90 && d > 14 && wdef.kind === 'hitscan' && rng.chance(0.06)) b.crouchUntil = tick + 25 + rng.int(40);
     } else {
@@ -1380,27 +1400,29 @@ export class BotManager implements IBotManager {
         if (b.aimErr < tol && inRange) {
           if (def.auto) {
             let fire = true;
-            if (def.kind === 'hitscan' && def.spinUpS === 0 && d > 20) {
-              // tap fire at range
+            const [on, off] = sk.burst;
+            const far = def.kind === 'hitscan' && def.spinUpS === 0 && d > 20;
+            if (far || on > 0) {
+              // short bursts: tap fire at range, and a pause to catch breath that a person can use
               if (tick >= b.burstNext) {
-                b.burstEnd = tick + 10 + rng.int(14);
-                b.burstNext = b.burstEnd + 12 + rng.int(14);
+                b.burstEnd = tick + (far ? 10 + rng.int(14) : on + rng.int((on >> 1) + 1));
+                b.burstNext = b.burstEnd + Math.max(far ? 12 + rng.int(14) : 0, off > 0 ? off + rng.int((off >> 1) + 1) : 0);
               }
               fire = tick < b.burstEnd;
             }
             if (fire) buttons |= BTN.FIRE;
           } else if ((last & BTN.FIRE) === 0 && core.fireCd <= 0 && tick >= b.semiAt) {
-            if (def.zoomFov === 0 || d < 10 || (core.zoom && speed < 1.2)) {
+            if (!isScope(def) || d < 10 || (core.zoom && speed < 1.2)) {
               buttons |= BTN.FIRE;
-              b.semiAt = tick + 2 + rng.int(5);
+              b.semiAt = tick + 2 + rng.int(5) + (sk.burst[1] >> 1);
             }
           }
         }
       }
       if (b.action === '') {
         // spin the minigun up early, scope the laser and stand still for the shot
-        if (def.spinUpS > 0 && tick - b.seenT < 180) buttons |= BTN.ALT;
-        if (def.zoomFov > 0 && vis && d > 10 && core.weapon === b.wantSlot) {
+        if (def.spinUpS > 0 && vis) buttons |= BTN.ALT;
+        if (isScope(def) && vis && d > 10 && core.weapon === b.wantSlot) {
           buttons |= BTN.ALT;
           if (core.fireCd <= 24 && core.reloadT === 0 && core.ammo[core.weapon] > 0 && tick >= b.unstuckUntil) {
             mx = 0;

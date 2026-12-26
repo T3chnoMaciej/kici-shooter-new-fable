@@ -844,9 +844,9 @@ const TUBE_R: Partial<Record<WeaponId, number>> = { miauk47: 0.036, klebkomiot: 
 const CAP_AT: Partial<Record<WeaponId, V3>> = { miauk47: [0, 0.166, -0.03], psik: [0, 0.238, -0.03] };
 const CAP_R = 0.027;
 
-/** Height of the sight line above the grip in weapon-local metres (after Kit.scale), null = no sight on this gun. */
-export function sightLine(id: WeaponId): number | null {
-  const p = CAP_AT[id];
+/** Height of the bottle cap sight above the grip in weapon-local metres (after Kit.scale), null = none on this kit. */
+export function sightLine(id: WeaponId, kit: string): number | null {
+  const p = kit.includes('.kapsel') ? CAP_AT[id] : undefined;
   return p ? p[1] * (id === 'miauk47' ? 0.8 : 1) : null;
 }
 

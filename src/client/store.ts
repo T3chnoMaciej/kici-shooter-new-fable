@@ -9,7 +9,7 @@ import { levelFromXp } from '../shared/progression';
 import type { Quality } from './contracts';
 
 export type ActionId =
-  | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'walk' | 'fire' | 'alt' | 'reload' | 'ability'
+  | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'walk' | 'sprint' | 'fire' | 'alt' | 'reload' | 'ability'
   | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'lastWeapon' | 'emoteWheel' | 'emote67'
   | 'chat' | 'scoreboard' | 'camera' | 'cats' | 'pause';
 
@@ -17,7 +17,7 @@ export type ActionId =
 export type PadAction = ActionId | 'nextWeapon' | '';
 
 /** Per button of the standard gamepad layout (gamepad.ts). Options (9) is always the pause. */
-export const DEFAULT_PAD: PadAction[] = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'emote67', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'camera', '', 'cats'];
+export const DEFAULT_PAD: PadAction[] = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'sprint', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'emote67', '', 'cats'];
 
 /** KeyboardEvent.code values, or 'Mouse0' / 'Mouse1' / 'Mouse2'. */
 export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
@@ -27,7 +27,8 @@ export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space'],
   crouch: ['ControlLeft', 'KeyC'],
-  walk: ['ShiftLeft'],
+  walk: ['KeyZ'],
+  sprint: ['ShiftLeft'],
   fire: ['Mouse0'],
   alt: ['Mouse2'],
   reload: ['KeyR'],
@@ -76,6 +77,8 @@ export interface Settings {
   chaos: number;
   viewBob: boolean;
   bindings: Record<ActionId, string[]>;
+  /** Version of the default controls these bindings were saved with (see upgradeControls). */
+  controls: number;
   pad: PadAction[];
   /** Thumbstick turning speed (1 = default). */
   padSens: number;
@@ -174,6 +177,7 @@ export function defaultSettings(): Settings {
     chaos: 1,
     viewBob: true,
     bindings: structuredClone(DEFAULT_BINDINGS),
+    controls: CONTROLS_VERSION,
     pad: [...DEFAULT_PAD],
     padSens: 1,
     padInvertY: false,
@@ -224,6 +228,26 @@ function write(key: string, value: unknown): void {
   }
 }
 
+const CONTROLS_VERSION = 2;
+
+/** Version 2 brought the sprint: it gets Shift and L3 from walking and the 67 dance, unless the player had moved those. */
+function upgradeControls(out: Settings, saved: Partial<Settings>): void {
+  const b = out.bindings;
+  const old = saved.bindings;
+  if (old && !old.sprint) {
+    const others = (code: string, but: ActionId[]): boolean => (Object.keys(b) as ActionId[]).some((a) => !but.includes(a) && b[a].includes(code));
+    if (others('ShiftLeft', ['walk', 'sprint'])) b.sprint = [];
+    else {
+      const rest = (old.walk ?? ['ShiftLeft']).filter((c) => c !== 'ShiftLeft');
+      b.walk = rest.length || others('KeyZ', ['walk']) ? rest : ['KeyZ'];
+    }
+  }
+  if (Array.isArray(saved.pad) && !out.pad.includes('sprint') && out.pad[10] === 'emote67') {
+    out.pad[10] = 'sprint';
+    if (out.pad[15] === 'camera') out.pad[15] = 'emote67';
+  }
+}
+
 export function loadSettings(): Settings {
   const d = defaultSettings();
   const s = read<Settings>(SETTINGS_KEY);
@@ -231,6 +255,8 @@ export function loadSettings(): Settings {
   const out = { ...d, ...s } as Settings;
   out.bindings = { ...d.bindings, ...(s.bindings ?? {}) };
   if (!Array.isArray(out.pad) || out.pad.length !== d.pad.length) out.pad = d.pad;
+  if ((s.controls ?? 1) < CONTROLS_VERSION) upgradeControls(out, s);
+  out.controls = CONTROLS_VERSION;
   return out;
 }
 

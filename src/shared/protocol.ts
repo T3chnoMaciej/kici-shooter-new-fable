@@ -145,7 +145,7 @@ export function sanitizeCmd(v: unknown): InputCmd | null {
     moveZ: clampNum(moveZ, -1, 1),
     yaw: y,
     pitch: clampNum(pitch, -PITCH_LIMIT, PITCH_LIMIT),
-    buttons: (buttons | 0) & 0x7f,
+    buttons: (buttons | 0) & 0xff,
     weapon,
     emote: typeof emote === 'string' && (EMOTES as readonly string[]).indexOf(emote) >= 0 ? (emote as EmoteId) : '',
     viewTick: vt,

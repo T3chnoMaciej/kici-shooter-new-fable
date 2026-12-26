@@ -243,6 +243,10 @@ export class Pad {
       const a: PadAction = i === PAD_OPTIONS ? 'pause' : (s.pad[i] ?? '');
       if (!a) continue;
       if (a === 'crouch') this.setCrouch(!this.crouched);
+      else if (a === 'sprint') {
+        this.setCrouch(false);
+        input.toggleSprint();
+      }
       else if (HOLD.has(a)) {
         if (a === 'jump') this.setCrouch(false);
         this.held[i] = a as ActionId;

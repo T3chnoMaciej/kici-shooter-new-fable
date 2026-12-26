@@ -4,6 +4,7 @@
  */
 import { BTN, type EmoteId } from '../shared/types';
 import type { InputSample } from './contracts';
+import { SCOPE_FOV } from '../shared/constants';
 import { isTouch } from './platform';
 import type { ActionId, Settings } from './store';
 
@@ -15,6 +16,7 @@ const HOLD_BUTTONS: [ActionId, number][] = [
   ['reload', BTN.RELOAD],
   ['ability', BTN.ABILITY],
   ['walk', BTN.WALK],
+  ['sprint', BTN.SPRINT],
 ];
 
 /** Actions that fire once per press and are consumed by the game loop. */
@@ -55,6 +57,8 @@ export class Input {
   private readonly edges: EdgeAction[] = [];
   private pendingEmote: EmoteId | '' = '';
   private expectUnlock = false;
+  /** Sprint switched on with one press (gamepad L3): lasts until the kitty stops, shoots, aims or crouches. */
+  private sprinting = false;
   /** Buttons pressed and released between two ticks still register for one tick. */
   private tapped = 0;
 
@@ -154,8 +158,14 @@ export class Input {
     this.stickX = this.stickZ = 0;
   }
 
+  /** One press starts the sprint, the next one ends it, like in the big shooters. */
+  toggleSprint(): void {
+    this.sprinting = !this.sprinting;
+  }
+
   releasePad(): void {
     this.pad.clear();
+    this.sprinting = false;
     this.padX = this.padZ = 0;
   }
 
@@ -195,6 +205,10 @@ export class Input {
       if (this.isDown('left')) moveX -= 1;
       moveX += this.stickX + this.padX;
       moveZ += this.stickZ + this.padZ;
+      if (this.sprinting) {
+        if (moveZ <= 0.3 || buttons & (BTN.FIRE | BTN.ALT | BTN.CROUCH)) this.sprinting = false;
+        else buttons |= BTN.SPRINT;
+      }
     }
     this.tapped = 0;
     const emote = this.pendingEmote;
@@ -273,7 +287,7 @@ export class Input {
   /** Turning speed multiplier of the sight in use. */
   get zoomFactor(): number {
     if (!this.zoomFov) return 1;
-    return (this.zoomFov < 40 ? 0.32 : 0.7) * this.settings.zoomSensitivity;
+    return (this.zoomFov < SCOPE_FOV ? 0.32 : Math.min(1, this.zoomFov / 90)) * this.settings.zoomSensitivity;
   }
 
   /** Turns the head by radians (positive = left / up). */
@@ -287,6 +301,7 @@ export class Input {
 
   private onWheel(e: WheelEvent): void {
     if (!this.enabled || !this.locked) return;
-    this.edges.push(e.deltaY > 0 ? 'wheelDown' : 'wheelUp');
+    const d = e.deltaY || e.deltaX; // Shift (the sprint) may turn the wheel sideways
+    if (d) this.edges.push(d > 0 ? 'wheelDown' : 'wheelUp');
   }
 }

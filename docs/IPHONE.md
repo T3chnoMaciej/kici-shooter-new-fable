@@ -44,6 +44,9 @@ Vercel deploys on every push when the project is linked to the repository, or by
 iOS and Android pair a DualSense like any Bluetooth device; Safari, home-screen apps and Chrome then expose it through
 the Gamepad API with the standard layout. The browser shows a pad only after a button was pressed on the open page.
 
+- **iOS gives the pad only to a page that was tapped.** WebKit sends pad input to the view that is the first responder, so:
+  a finger tap on the page, then a button (not PS). iOS 26.0 may take the pad away again after circle; Safari 26.1 fixed it.
+- Settings > Gamepad shows live what the browser hands over (`pady 0` = nothing yet, `API brak` = Lockdown Mode).
 - `src/client/gamepad.ts` reads the pad once per frame and feeds the same `Input` as keyboard and touch.
 - `src/client/pad-nav.ts` walks over whatever buttons are on the screen, so new screens need nothing special.
 - `src/client/aim-assist.ts` is the thumbstick help (off in Settings > Gamepad). It never aims by itself.

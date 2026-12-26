@@ -9,7 +9,7 @@ import { BTN, NUM_SLOTS, SLOT } from './types';
 import type { FireIntent, InputCmd, PlayerCore, StepOutput, Vec3, WeaponDef, WeaponId } from './types';
 import { WEAPON_IDS } from './defs';
 import { tunedWeapon } from './gunsmith';
-import { EYE_CROUCH_HEIGHT, EYE_HEIGHT, RUN_SPEED, TICK_RATE, secToTicks } from './constants';
+import { EYE_CROUCH_HEIGHT, EYE_HEIGHT, RUN_SPEED, SCOPE_FOV, TICK_RATE, secToTicks } from './constants';
 import { clamp, hash32 } from './math';
 
 /** Spread multiplier of a scoped weapon (laser pointer while zoomed). */
@@ -96,19 +96,24 @@ export function shotRecoil(def: WeaponDef, shotIndex: number, seq: number, out: 
   return out;
 }
 
+/** A real scope (round overlay, instant), not just sights. */
+export const isScope = (def: WeaponDef): boolean => def.zoomFov > 0 && def.zoomFov < SCOPE_FOV;
+
+/** Field of view while aiming, for a player whose normal view is `fov`: scopes are absolute, sights take a share. */
+export const aimFov = (def: WeaponDef, fov: number): number => (def.zoomFov <= 0 ? fov : isScope(def) ? def.zoomFov : (fov * def.zoomFov) / 90);
+
 /** Total spread cone half-angle (radians) a shot fired right now would have. */
 export function currentSpread(core: PlayerCore): number {
   const def = activeWeapon(core);
   if (!def) return 0;
-  const zoomed = core.zoom && def.zoomFov > 0;
-  let s = zoomed && def.zoomSpread === undefined ? def.spreadBase * SCOPED_SPREAD_MUL : def.spreadBase;
+  let s = core.zoom && isScope(def) ? def.spreadBase * SCOPED_SPREAD_MUL : def.spreadBase;
   const speed = Math.hypot(core.vel.x, core.vel.z);
   s += def.spreadMove * clamp(speed / RUN_SPEED, 0, 1);
   if (!core.onGround) s += def.spreadAir;
   const perShot = def.spreadPerShot * core.shots;
   s += perShot < def.spreadMax ? perShot : def.spreadMax;
   if (core.crouch > 0.5) s *= def.spreadCrouchMul;
-  if (zoomed && def.zoomSpread !== undefined) s *= def.zoomSpread;
+  if (def.zoomSpread !== undefined) s *= 1 + (def.zoomSpread - 1) * (core.aim ?? 0);
   return s;
 }
 
@@ -140,6 +145,7 @@ export function beginWeaponSwitch(core: PlayerCore, slot: number): void {
   core.switchT = t < 1 ? 1 : t;
   core.reloadT = 0;
   core.zoom = false;
+  core.aim = 0;
   core.spin = 0;
   core.burstLeft = 0;
 }
@@ -219,6 +225,7 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   if (!def) {
     // empty hands (only possible if the sim took the weapon away): fall back to the primary
     core.zoom = false;
+    core.aim = 0;
     core.spin = 0;
     core.burstLeft = 0;
     core.reloadT = 0;
@@ -259,6 +266,9 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
 
   // --- zoom + minigun spin ----------------------------------------------------
   core.zoom = altHeld && def.zoomFov > 0 && !reloading && !switching;
+  const up = 1 / Math.max(1, (def.adsS ?? 0) * TICK_RATE);
+  const aim = (core.aim ?? 0) + (core.zoom && !isScope(def) ? up : -up);
+  core.aim = aim > 0.999999 ? 1 : aim < 1e-6 ? 0 : aim;
   if (def.spinUpS > 0) {
     if ((fireHeld || altHeld) && !reloading && !switching) {
       core.spin += 1 / (def.spinUpS * TICK_RATE);
@@ -277,7 +287,14 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   }
 
   // --- trigger --------------------------------------------------------------
-  const ready = core.fireCd <= 0;
+  // a gun is still on its way up right after a sprint; paws, throws and mines are not
+  const raising = (core.sprintT ?? 0) > 0 && (def.kind === 'hitscan' || def.kind === 'projectile');
+  const ready = core.fireCd <= 0 && !raising;
+  // a quick click during a sprint still means a shot: it waits for the gun (and holds the sprint back) instead of getting lost
+  if (raising && firePressed && !empty && def.spinUpS === 0) {
+    core.burstLeft = def.burst > 1 ? def.burst : 1;
+    if (def.burst > 1) core.shots = 0;
+  }
   let trigger = false;
   if (def.burst > 1) {
     if (core.burstLeft > 0) {
@@ -290,7 +307,7 @@ export function stepWeapons(core: PlayerCore, cmd: InputCmd, out: StepOutput): v
   } else if (def.spinUpS > 0) {
     trigger = fireHeld && core.spin >= 1 && ready;
   } else if (def.auto) {
-    trigger = fireHeld && ready;
+    trigger = (fireHeld || core.burstLeft > 0) && ready;
   } else if (firePressed) {
     if (ready) trigger = true;
     else if (core.fireCd <= SEMI_BUFFER_TICKS) core.burstLeft = 1; // buffer the click

@@ -112,6 +112,33 @@ html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
 .kt-stick.is-walk .kt-knob {
   background: var(--teal);
 }
+/* where to push for a sprint: shows while the thumb rests on the stick */
+.kt-sprint {
+  position: absolute;
+  left: 50%;
+  top: -46px;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  padding: 5px;
+  box-sizing: border-box;
+  border: 2.5px solid rgba(42, 34, 51, 0.55);
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.5);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.kt-stick.is-held .kt-sprint {
+  opacity: 0.8;
+}
+.kt-stick.is-sprint .kt-sprint {
+  opacity: 1;
+  border-color: var(--ink);
+  background: var(--yellow);
+}
+.kt-stick.is-sprint .kt-knob {
+  background: var(--orange);
+}
 .kt-pad .kt-btn {
   position: absolute;
 }
@@ -161,8 +188,8 @@ html.is-touch .kh :is(.kh-key, .kh-ab-key, .kh-slot-key, .kh-chat-hint) {
 .kt-pad .kt-alt {
   right: calc(var(--er) + 66px);
   bottom: calc(var(--eb) + 178px);
-  width: 56px;
-  height: 56px;
+  width: 62px;
+  height: 62px;
   display: none;
 }
 .kt-pad .kt-alt.is-shown {

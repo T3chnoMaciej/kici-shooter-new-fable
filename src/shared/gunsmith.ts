@@ -113,10 +113,10 @@ export const GUN_MODS: Record<GunModId, GunMod> = {
     id: 'kapsel',
     slot: 'celownik',
     name: { pl: 'Kolimator z kapsla', en: 'Bottle cap sight' },
-    desc: { pl: 'Celowanie z przybliżeniem: rozrzut -50%, ale kotek idzie wolniej.', en: 'Aim down the sight: spread -50%, but the kitty walks slower.' },
+    desc: { pl: 'Większe przybliżenie, a rozrzut przy celowaniu -40%.', en: 'A closer look, and spread while aiming -40%.' },
     apply(d) {
-      d.zoomFov = 62;
-      d.zoomSpread = 0.5;
+      d.zoomFov = 52;
+      d.zoomSpread = (d.zoomSpread ?? 1) * 0.6;
     },
   },
 };

@@ -133,6 +133,8 @@ export interface AddPlayerInfo {
   level: number;
   /** Tuned guns (gunsmith.ts), already sanitised. */
   kits?: Kits;
+  /** Bots: damage multiplier against people. */
+  harm?: number;
 }
 
 /** Read-only view of a simulated player, exposed for bots / room / tests. */

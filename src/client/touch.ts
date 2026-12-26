@@ -39,6 +39,9 @@ const STICK_R = 50;
 const STICK_DEAD = 0.18;
 /** Below this deflection the kitty tiptoes (same as holding Shift). */
 const STICK_WALK = 0.55;
+/** Pushing the thumb this far beyond the ring, forwards, is a sprint; it ends when the thumb comes back a little. */
+const STICK_SPRINT = 1.5;
+const STICK_SPRINT_OFF = 1.2;
 /** A finger travels less than a mouse: pixels are worth more, quick flicks even more. */
 const LOOK_GAIN = 2.5;
 const LOOK_ACCEL_FROM = 0.45; // px per ms
@@ -52,8 +55,8 @@ const ICONS: Record<string, string> = {
   jump: svg('<path d="M24 7 38 23h-8v11H18V23h-8z" fill="#fffaf0"/><path d="M13 41h22"/>'),
   crouch: svg('<path d="M24 41 38 25h-8V14H18v11h-8z" fill="#fffaf0"/><path d="M13 7h22"/>'),
   reload: svg('<path d="M38 24a14 14 0 1 1-5-10.7"/><path d="M35 5v10H25" fill="none"/>'),
+  sprint: svg('<path d="M13 24 24 12l11 12M13 38l11-12 11 12" />'),
   scope: svg('<circle cx="21" cy="21" r="13" fill="#fffaf0"/><path d="m31 31 11 11M21 14v14M14 21h14"/>'),
-  spin: svg('<circle cx="24" cy="24" r="16" fill="#fffaf0"/><path d="M12 18c8-6 16-6 24 0M9 26c10-7 20-7 30 0M13 35c8-5 14-5 22 0"/>'),
   cats: svg('<path d="M10 40V9l9 7h10l9-7v31q-14 6-28 0z" fill="#ffa23c"/><path d="M18 25v2M30 25v2M20 33q4 3 8 0"/>'),
   pause: svg('<path d="M17 11v26M31 11v26" stroke-width="8"/>'),
   scoreboard: svg('<path d="M8 40V26h10v14M18 40V10h12v30M30 40V20h10v20" fill="#ffd23f"/><path d="M5 40h38"/>'),
@@ -101,6 +104,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   btn(bar, 'emote67', '<b>67</b>');
   const stick = div('kt-stick', root);
   const knob = div('kt-knob', stick);
+  div('kt-sprint', stick).innerHTML = ICONS.sprint;
   const pad = div('kt-pad', root);
   // the swipe pad's thumb mark: rests in the empty aiming area, jumps under the thumb
   const aim = div('kt-aim', root);
@@ -125,6 +129,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
   tag('.kh-wheel-slot', 'wheel#');
 
   let altToggle = false;
+  let runBlocked = false;
   let altShown = '';
   let lastWeapon = '';
   let lastPhase = '';
@@ -153,11 +158,30 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     input.stickZ = go ? -dy / len : 0;
     input.setVirtual('walk', go && d < STICK_WALK);
     stick.classList.toggle('is-walk', go && d < STICK_WALK);
+    const was = input.isDown('sprint');
+    if (d < STICK_SPRINT_OFF) runBlocked = false;
+    const run = !runBlocked && d > (was ? STICK_SPRINT_OFF : STICK_SPRINT) && -dy > Math.abs(dx);
+    if (run && !was) {
+      // the push wins over whatever was latched before it
+      setCrouch(false);
+      setAlt(false);
+    }
+    input.setVirtual('sprint', run);
+    stick.classList.toggle('is-sprint', run);
+  };
+  /** Crouch or aim tapped in full sprint: it ends, and the thumb has to come back before the next one. */
+  const stopRun = (): void => {
+    if (!input.isDown('sprint')) return;
+    runBlocked = true;
+    input.setVirtual('sprint', false);
+    stick.classList.remove('is-sprint');
   };
   const dropStick = (): void => {
+    runBlocked = false;
     input.stickX = input.stickZ = 0;
     input.setVirtual('walk', false);
-    stick.classList.remove('is-held', 'is-walk');
+    input.setVirtual('sprint', false);
+    stick.classList.remove('is-held', 'is-walk', 'is-sprint');
     stick.style.left = stick.style.top = '';
     knob.style.transform = '';
   };
@@ -179,7 +203,10 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     aimKnob.style.transform = '';
   };
   const doTap = (id: string): void => {
-    if (id === 'crouch') setCrouch(!input.isDown('crouch'));
+    if (id === 'crouch') {
+      stopRun();
+      setCrouch(!input.isDown('crouch'));
+    }
     else if (id.startsWith('slot')) input.pushEdge(id as EdgeAction);
     else {
       // pressed and released at once: Input keeps it for exactly one tick
@@ -215,8 +242,10 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     else if (TAP.has(id)) {
       f.tap = id;
       f.role = 'look';
-    } else if (id === 'alt' && altToggle) setAlt(!input.isDown('alt'));
-    else if (HOLD.has(id)) {
+    } else if (id === 'alt' && altToggle) {
+      stopRun();
+      setAlt(!input.isDown('alt'));
+    } else if (HOLD.has(id)) {
       f.action = id as ActionId;
       input.setVirtual(f.action, true);
     } else if (EDGE.has(id)) input.pushEdge(id as EdgeAction);
@@ -323,7 +352,8 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
       if (wid !== lastWeapon) {
         lastWeapon = wid;
         const def = wid && core ? weaponInSlot(core, slot) : null;
-        const kind = !def ? '' : def.zoomFov > 0 ? 'scope' : def.spinUpS > 0 ? 'spin' : '';
+        // every gun aims with a tap on, tap off; the yarn minigun spins up at the same time
+        const kind = def && def.zoomFov > 0 ? 'scope' : '';
         altToggle = kind === 'scope';
         for (const f of fingers.values()) if (f.action === 'alt') f.action = null;
         setAlt(false);

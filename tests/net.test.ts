@@ -113,7 +113,7 @@ describe('protocol', () => {
       expect(m.cmds[0].moveX).toBe(1);
       expect(m.cmds[0].moveZ).toBe(-1);
       expect(Math.abs(m.cmds[0].pitch)).toBeLessThan(1.6);
-      expect(m.cmds[0].buttons).toBe(0x7f);
+      expect(m.cmds[0].buttons).toBe(0xff);
       expect(m.cmds[0].emote).toBe('');
     }
     const h = parseClient(JSON.stringify({ t: 'hello', v: GAME_VERSION, join: { ...join('  \u0000\u202e  ', 'abc-123'), cosmetics: { hat: 'nope', skin: 'gold', title: 'zzz' }, level: 9999 } }));

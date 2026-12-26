@@ -38,8 +38,9 @@ registerStrings({
   'act.jump': { pl: 'Skok', en: 'Jump' },
   'act.crouch': { pl: 'Kucanie', en: 'Crouch' },
   'act.walk': { pl: 'Skradanie (cicho i celnie)', en: 'Walk (silent + accurate)' },
+  'act.sprint': { pl: 'Sprint', en: 'Sprint' },
   'act.fire': { pl: 'Strzał', en: 'Fire' },
-  'act.alt': { pl: 'Luneta / tryb dodatkowy', en: 'Scope / alt fire' },
+  'act.alt': { pl: 'Celowanie / luneta', en: 'Aim / scope' },
   'act.reload': { pl: 'Przeładowanie', en: 'Reload' },
   'act.ability': { pl: 'Kocia zdolność', en: 'Cat ability' },
   'act.slot1': { pl: 'Broń główna', en: 'Primary weapon' },
@@ -94,10 +95,10 @@ export function actionName(a: PadAction): string {
 }
 
 /** What a gamepad button can be set to (sticks move and look, options pauses, a chat needs a keyboard). */
-export const PAD_ACTIONS: PadAction[] = ['fire', 'alt', 'jump', 'crouch', 'reload', 'ability', 'nextWeapon', 'lastWeapon', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'walk', 'emote67', 'emoteWheel', 'scoreboard', 'camera', 'cats', ''];
+export const PAD_ACTIONS: PadAction[] = ['fire', 'alt', 'jump', 'crouch', 'reload', 'ability', 'nextWeapon', 'lastWeapon', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'sprint', 'walk', 'emote67', 'emoteWheel', 'scoreboard', 'camera', 'cats', ''];
 
 export const ACTION_GROUPS: { id: string; actions: ActionId[] }[] = [
-  { id: 'move', actions: ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk'] },
+  { id: 'move', actions: ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'sprint', 'walk'] },
   { id: 'fight', actions: ['fire', 'alt', 'reload', 'ability', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'lastWeapon'] },
   { id: 'meme', actions: ['emote67', 'emoteWheel', 'chat', 'scoreboard', 'camera', 'cats', 'pause'] },
 ];
