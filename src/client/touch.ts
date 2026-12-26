@@ -206,7 +206,7 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
     if (id === 'crouch') {
       stopRun();
       setCrouch(!input.isDown('crouch'));
-    }
+    } else if (id === 'slot4' || id === 'slot5') input.pushEdge(id === 'slot4' ? 'throwFish' : 'dropMine'); // used at once, the gun comes back by itself
     else if (id.startsWith('slot')) input.pushEdge(id as EdgeAction);
     else {
       // pressed and released at once: Input keeps it for exactly one tick

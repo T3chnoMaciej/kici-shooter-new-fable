@@ -107,10 +107,39 @@ describe('controls saved before the sprint existed', () => {
 
   it('once only: a sprint taken off L3 afterwards stays off', () => {
     const s = load((o) => {
-      o.controls = 2;
+      o.controls = 3;
       o.bindings.sprint = [];
     });
     expect(s.pad[10]).toBe('emote67');
     expect(s.bindings.sprint).toEqual([]);
+  });
+
+  /** Saved by the version with the sprint, before triangle swapped guns and L1 / R1 threw. */
+  const V2 = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'sprint', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'emote67', '', 'cats'];
+  const v2 = (o: Settings): void => {
+    o.controls = 2;
+    o.pad = V2.slice() as Settings['pad'];
+    o.bindings.sprint = ['ShiftLeft'];
+    o.bindings.walk = ['KeyZ'];
+    o.bindings.slot4 = ['Digit4', 'KeyG'];
+    o.bindings.slot5 = ['Digit5', 'KeyX'];
+    o.bindings.lastWeapon = ['KeyF'];
+    for (const a of ['swapWeapon', 'throwFish', 'dropMine', 'knife']) delete (o.bindings as Record<string, unknown>)[a];
+  };
+
+  it('untouched version 2 controls become exactly the new defaults', () => {
+    const s = load(v2);
+    expect(s.pad).toEqual(DEFAULT_PAD);
+    expect(s.bindings).toEqual(defaultSettings().bindings);
+  });
+
+  it('own buttons survive, and the ability never disappears', () => {
+    const s = load((o) => {
+      v2(o);
+      o.pad[15] = 'camera'; // the ability would like to live there
+      o.bindings.lastWeapon = ['KeyQ'];
+    });
+    expect([s.pad[15], s.pad[5], s.pad[3]]).toEqual(['camera', 'ability', 'swapWeapon']);
+    expect([s.bindings.lastWeapon, s.bindings.swapWeapon]).toEqual([['KeyQ'], []]);
   });
 });

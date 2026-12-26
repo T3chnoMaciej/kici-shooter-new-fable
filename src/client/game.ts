@@ -23,6 +23,7 @@ import { releaseOutlines } from './render/toon';
 import { createViewModel } from './render/weapons';
 import { aimAssist, type AimHelp } from './aim-assist';
 import type { Pad } from './gamepad';
+import { QuickUse } from './quick-use';
 import { isTouch } from './platform';
 import type { Profile, Settings } from './store';
 import type { TouchControls } from './touch';
@@ -107,6 +108,9 @@ export class Game {
   private lastFireT = -10;
   private scoreboardOpen = false;
   private wheelOpen = false;
+  readonly quick = new QuickUse();
+  /** The gun a swap comes back to from the cucumber, a herring or a mine. */
+  private lastGun = 0;
   private resultShown = false;
   /** When this match started, if that was during the Christmas event (a match over midnight still counts); 0 = no event. */
   private xmasAt = 0;
@@ -154,6 +158,11 @@ export class Game {
       fps: 60,
       project: (w: Vec3) => this.d.engine.project(w.x, w.y, w.z),
       visibleIds: this.visibleIds,
+    };
+    deps.input.onSample = (s) => {
+      const local = this.client?.view.local;
+      if (!deps.input.enabled) this.quick.cancel();
+      else this.quick.apply(s, local?.core ?? null, !!local?.alive);
     };
     deps.input.onLockLost = () => {
       this.lockLostAt = performance.now();
@@ -410,8 +419,11 @@ export class Game {
     if (local0 && local0.alive) {
       // follow weapon switches forced by the sim (rainbow cannon pickup, last herring thrown...)
       const st = local0.core.switchTo;
-      if (st >= 0 && st !== input.slot) input.slot = st;
+      if (st === SLOT.SUPER) this.quick.cancel(); // a rainbow beats a herring
+      if (st >= 0 && st !== input.slot && !this.quick.active) input.slot = st;
     }
+    if (input.slot === SLOT.PRIMARY || input.slot === SLOT.SIDEARM) this.lastGun = input.slot;
+    if (!input.isDown('throwFish')) this.quick.release(SLOT.FISH);
 
     // --- simulate ----------------------------------------------------------
     c.update(dt, input.sample);
@@ -424,6 +436,8 @@ export class Game {
       if (local.alive && !this.wasAlive) {
         input.slot = 0;
         input.prevSlot = 1;
+        this.lastGun = 0;
+        this.quick.cancel();
       }
       this.wasAlive = local.alive;
     }
@@ -515,6 +529,24 @@ export class Game {
     return slot < SLOT.FISH || core.ammo[slot] > 0;
   }
 
+  /** Throws / plants / hits at once; the gun comes back by itself. */
+  quickUse(view: WorldView, slot: number, hold: boolean): void {
+    const { input } = this.d;
+    if (!view.local?.alive) return;
+    if (!this.usable(view, slot)) {
+      this.d.audio.play('ui_error', { volume: 0.4 });
+      return;
+    }
+    // a herring or a cucumber already in the paws is used up the same way: afterwards it is time for a gun
+    if (input.slot !== SLOT.SUPER && input.slot > SLOT.SIDEARM) input.slot = this.lastGun;
+    this.quick.start(slot, hold);
+  }
+
+  private select(slot: number): void {
+    this.quick.cancel();
+    this.d.input.selectSlot(slot);
+  }
+
   private handleEdges(view: WorldView): void {
     const { input, hud } = this.d;
     const edges = input.drainEdges();
@@ -542,7 +574,20 @@ export class Game {
           input.queueEmote('sixseven');
           break;
         case 'lastWeapon':
-          if (this.usable(view, input.prevSlot)) input.selectSlot(input.prevSlot);
+          if (this.usable(view, input.prevSlot)) this.select(input.prevSlot);
+          break;
+        case 'swapWeapon':
+          // gun <-> pistol, and from anything else back to the gun used last
+          this.select(input.slot === SLOT.PRIMARY ? SLOT.SIDEARM : input.slot === SLOT.SIDEARM ? SLOT.PRIMARY : this.lastGun);
+          break;
+        case 'throwFish':
+          this.quickUse(view, SLOT.FISH, true);
+          break;
+        case 'dropMine':
+          this.quickUse(view, SLOT.MINE, false);
+          break;
+        case 'knife':
+          this.quickUse(view, SLOT.MELEE, false);
           break;
         case 'wheelUp':
         case 'wheelDown': {
@@ -551,7 +596,7 @@ export class Game {
           for (let k = 0; k < 6; k++) {
             s = (s + dir + 6) % 6;
             if (this.usable(view, s)) {
-              input.selectSlot(s);
+              this.select(s);
               break;
             }
           }
@@ -559,7 +604,7 @@ export class Game {
         }
         default: {
           const slot = Number(e.slice(4)) - 1;
-          if (this.usable(view, slot)) input.selectSlot(slot);
+          if (this.usable(view, slot)) this.select(slot);
           else this.d.audio.play('ui_error', { volume: 0.4 });
         }
       }

@@ -9,6 +9,7 @@
  * online:  starts the dedicated server, connects two browser pages through quick play, checks they see each other.
  * menus:   screenshots of the main menu.
  * phone:   leaving through the map vote, then a pretend PS5 pad: menus, guns, a fight, the vote, unplugging.
+ *          --part=vote,pad,thumbs,ios runs some of it.
  * Exit code 1 if any page error / console error occurred or a check failed.
  */
 import { spawn } from 'node:child_process';
@@ -323,7 +324,7 @@ async function gamepad() {
   await pad('stick("r", 0, 0)');
   await page.evaluate('window.__kici.menus.back()');
 
-  await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 18, fragLimit: 50 })');
+  await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 24, fragLimit: 50 })');
   await waitFor(page, `${PHASE} === "live" && !window.__kici.menus.visible && ${GAME}.client.view.local.alive`, 40000, 'pad: live');
   const me = `${GAME}.client.view.local`;
   const before = await page.evaluate(`({ x: ${me}.core.pos.x, z: ${me}.core.pos.z, yaw: window.__kici.input.yaw })`);
@@ -352,14 +353,33 @@ async function gamepad() {
   await shot(page, 'pad-sight');
   await want(page, `${me}.core.zoom || !${me}.alive`, 'pad: L2 does not aim');
   await pad('free(6)');
+  // triangle: rifle <-> pistol, both ways; R1 throws and the pistol comes back; L1 plants
+  const slot = () => page.evaluate(`${me}.alive ? (${me}.core.switchTo >= 0 ? ${me}.core.switchTo : ${me}.core.weapon) : -1`);
+  const expectSlot = async (n, what) => { const got = await slot(); if (got !== n && got !== -1) fail(`pad: ${what} (slot ${got})`); };
+  await pad('press(3)');
+  await page.waitForTimeout(150);
+  await expectSlot(1, 'triangle does not bring the pistol');
+  await pad('press(3)');
+  await page.waitForTimeout(150);
+  await expectSlot(0, 'triangle does not bring the rifle back');
+  await pad('press(3)');
+  await page.waitForTimeout(400);
+  const fish = await page.evaluate(`${me}.core.ammo[3]`);
+  await pad('press(5)');
+  await page.waitForTimeout(1300);
+  await want(page, `${me}.core.ammo[3] === ${fish - 1} || !${me}.alive`, 'pad: R1 does not throw a herring');
+  await expectSlot(1, 'the pistol does not come back after a throw');
+  await pad('press(4)');
+  await page.waitForTimeout(1300);
+  await want(page, `${me}.core.ammo[4] === 0 || !${me}.alive`, 'pad: L1 does not plant a mine');
+  await expectSlot(1, 'the pistol does not come back after a mine');
   await pad('hold(12)');
   await pad('stick("r", 0, -1)');
   await shot(page, 'pad-wheel');
   await pad('stick("r", 0, 0)');
   await pad('stick("l", 1, 0)'); // third face, by the left stick, still tilted when the button goes up
   await pad('free(12)');
-  await page.waitForTimeout(250);
-  await want(page, `${me}.core.emote === window.__kici.profile.wheel[2] || !${me}.alive`, 'pad: a dance picked with the left stick does not start');
+  await waitFor(page, `${me}.core.emote === window.__kici.profile.wheel[2] || !${me}.alive`, 2500, 'pad: a dance picked with the left stick');
   await pad('stick("l", 0, 0)');
   await pad('press(9)');
   await want(page, `${GAME}.paused`, 'pad: options does not pause');
@@ -382,6 +402,34 @@ async function gamepad() {
   await page.context().close();
 }
 
+/** iOS: nothing may ask for gamepads before the first tap (the phone would never hand one over), after it everything works. */
+async function iosTap() {
+  const ctx = await browser.newContext({ viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(`[ios] pageerror: ${e.message}`));
+  await page.addInitScript(FAKE_PAD);
+  await page.addInitScript(() => {
+    window.__early = 0;
+    const real = navigator.getGamepads;
+    navigator.getGamepads = () => (window.__early++, real());
+    const add = window.addEventListener;
+    window.addEventListener = function (type, ...rest) { if (type === 'gamepadconnected') window.__early++; return add.call(this, type, ...rest); };
+    localStorage.setItem('kici67.profile.v1', JSON.stringify({ seenHowTo: true }));
+  });
+  await page.goto(`${base}/?lang=pl&q=low`, { waitUntil: 'load' });
+  await waitFor(page, 'window.__ready === true', 15000, 'ios ready');
+  await page.waitForTimeout(700);
+  if (await page.evaluate('window.__early')) fail('ios: asked for gamepads before the first tap');
+  await page.locator('.ksm-nav-small', { hasText: 'Ustawienia' }).tap();
+  await page.waitForTimeout(600);
+  await page.locator('.ksm-tab').nth(2).tap();
+  await page.evaluate('window.__pad.plug()');
+  await page.waitForTimeout(300);
+  await want(page, 'document.documentElement.classList.contains("is-pad") && !!document.querySelector(".ksm-padstate.is-on")', 'ios: the pad is not seen after a tap');
+  await shot(page, 'ios-pad');
+  await ctx.close();
+}
+
 async function menus() {
   const page = await newPage('menus');
   await page.goto(`${base}/?lang=pl`, { waitUntil: 'load' });
@@ -399,7 +447,8 @@ async function menus() {
 try {
   if (scenario === 'menus' || scenario === 'all') await menus();
   if (scenario === 'phone' || scenario === 'all') {
-    await Promise.all([voteExit(), gamepad(), thumbs()]);
+    const part = { vote: voteExit, pad: gamepad, thumbs, ios: iosTap };
+    await Promise.all((opt.part ?? 'vote,pad,thumbs,ios').split(',').map((p) => part[p]()));
   }
   if (scenario === 'offline' || scenario === 'all') {
     const maps = (opt.maps ?? 'pokoj,kuchnia,plac,karton,kosmos').split(',');

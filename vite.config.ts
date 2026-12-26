@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   root: '.',
   base: './',
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   publicDir: 'public',
   build: {
     outDir: 'dist',

@@ -84,7 +84,9 @@ npm run e2e          # headless browser smoke test of every arena + online play
 | Fire / aim (every gun; scope, spin-up) | Left / right mouse |
 | Reload | R |
 | Class ability | E or Q |
-| Weapons | 1 primary, 2 pistol, 3 cucumber, 4 or G herring, 5 or X poop mine, 6 super weapon, F last weapon, wheel |
+| Swap rifle / pistol | F |
+| Throw a herring / plant a mine / hit with the cucumber (the gun comes back by itself) | G / X / wheel click |
+| Weapons | 1 primary, 2 pistol, 3 cucumber, 4 herring, 5 poop mine, 6 super weapon, wheel |
 | SIX SEVEN on demand | T |
 | Emote wheel | hold B |
 | First / third person | V |
@@ -104,9 +106,10 @@ and press any button. The thumb buttons disappear until a finger touches the scr
 | Fire / aim | R2 / L2 |
 | Sprint | L3 (press once) |
 | Jump / crouch (toggle) / reload | cross / circle / square |
-| Next weapon / last weapon | triangle / d-pad left |
-| Ability / herring / poop mine / cucumber | R1 / L1 / d-pad down / R3 |
-| Emote wheel (hold, point with a stick) / SIX SEVEN | d-pad up / d-pad right |
+| Swap rifle / pistol | triangle |
+| Throw a herring (hold to aim) / plant a mine / cucumber hit; the gun comes back by itself | R1 / L1 / R3 |
+| Cat ability / Rainbow Cannon | d-pad right / d-pad left |
+| Emote wheel (hold, point with a stick) / SIX SEVEN | d-pad up / d-pad down |
 | Change cat / scoreboard | touchpad / Create |
 | Pause | Options |
 | Menus | d-pad or left stick, cross = select, circle = back, L1 R1 = tabs, right stick = scroll |

@@ -351,7 +351,7 @@ const TOUCH_WALK: L10n[] = [
   { pl: 'Obok jest skok, kucanie (stuknij raz, stuknij drugi raz) i przeładowanie. Kto nie przeładowuje, robi klik.', en: 'Next to it are jump, crouch (tap on, tap off) and reload. A kitty who does not reload goes click.' },
   { pl: 'Guzik z lupą celuje. Stuknij raz, stuknij drugi raz. Chodzisz wolniej, trafiasz lepiej.', en: 'The magnifier button aims. Tap on, tap off. You walk slower and hit better.' },
   { pl: 'Okrągła ikonka to kocia zdolność. Stuknij. Sama się nie stuknie.', en: 'The round icon is your cat ability. Tap it. It will not tap itself.' },
-  { pl: 'Na dole leżą zabawki: broń, Psik, Ogórek, Śledź i Kupa-Mina. Stuknij tę, którą chcesz.', en: 'Your toys lie at the bottom: main weapon, Squirt, Cucumber, Herring and Poop Mine. Tap the one you want.' },
+  { pl: 'Na dole leżą zabawki: broń, Psik, Ogórek, Śledź i Kupa-Mina. Stuknij tę, którą chcesz. Śledź leci od razu, a broń sama wraca.', en: 'Your toys lie at the bottom: main weapon, Squirt, Cucumber, Herring and Poop Mine. Tap the one you want. The herring flies at once and the gun comes back.' },
   { pl: 'Pierwsze strzały lecą prosto. Potem broń ucieka w górę. Ciągnij kciuk w dół.', en: 'The first shots fly straight. Then the gun climbs. Pull your thumb down.' },
   { pl: 'Kto biega i skacze, ten trafia w ścianę. Kto stoi, ten trafia w nosek.', en: 'Run and jump, and you hit the wall. Stand still, and you hit the nose.' },
   { pl: 'U góry po lewej: pauza, tabela, czat, koło tańców, kamera i taniec 67. Bądź miłym kotkiem.', en: 'Top left: pause, scoreboard, chat, dance wheel, camera and the 67 dance. Be a nice kitty.' },
@@ -362,7 +362,7 @@ function touchPages(): typeof HOWTO_PAGES {
   const line = (l: L10n): L10n => {
     if (/klawiszem M/.test(l.pl)) return { pl: 'Kotka zmieniasz w pauzie. Nowy kotek przychodzi po następnej drzemce.', en: 'Change your cat in the pause menu. The new kitty arrives after your next nap.' };
     if (/^T to taniec/.test(l.pl)) return { pl: 'Guzik 67 to taniec na życzenie. Obok jest koło tańców. Tańcz ostrożnie.', en: 'The 67 button is a dance on demand. The dance wheel is next to it. Dance carefully.' };
-    const cut = (s: string, ability: string): string => s.replace(/ \(\d (albo|or) [A-Z]\)/, '').replace(/ E: /, ` ${ability}: `);
+    const cut = (s: string, ability: string): string => s.replace(/ \([A-Z]\)/, '').replace(/ F (zamienia|swaps)[^.]*\./, '').replace(/ E: /, ` ${ability}: `);
     return { pl: cut(l.pl, 'Zdolność'), en: cut(l.en, 'Ability') };
   };
   return HOWTO_PAGES.map((p, i) => ({ title: p.title, lines: i === 0 ? TOUCH_WALK : p.lines.map(line) }));

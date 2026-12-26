@@ -1850,3 +1850,13 @@
   font: 800 1.1em/1 var(--font-display);
   text-align: center;
 }
+
+.ksm-padbox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.ksm-padbox .ksm-btn[hidden] {
+  display: none;
+}

@@ -11,7 +11,7 @@ import type { AimHelp } from './aim-assist';
 import type { EdgeAction, Input } from './input';
 import { PadNav } from './pad-nav';
 import { setPadActive } from './pad-labels';
-import { isTouch } from './platform';
+import { isIos, isTouch } from './platform';
 import type { ActionId, PadAction, Settings } from './store';
 
 /** Standard layout: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 8 create, 9 options, 10 L3, 11 R3, 12-15 d-pad, 16 PS, 17 touchpad. */
@@ -83,6 +83,20 @@ const BOOST_S = 0.35;
 
 const HOLD = new Set<PadAction>(['fire', 'alt', 'jump', 'reload', 'ability', 'walk', 'scoreboard', 'emoteWheel']);
 
+/**
+ * iOS starts to watch the controllers when a page first asks about them, but only if that page is the active view at
+ * that very moment. A home-screen app that asks while it is still launching gets nothing, and never will: a later tap
+ * does not make up for it. So nothing in the game may touch navigator.getGamepads before a finger has been here.
+ */
+function wakeAfterTap(go: () => void): void {
+  const tap = (): void => {
+    window.removeEventListener('click', tap, true);
+    // the tap makes the page the active view right after its click
+    window.setTimeout(go, 250);
+  };
+  window.addEventListener('click', tap, true);
+}
+
 export interface PadDeps {
   input: Input;
   settings(): Settings;
@@ -113,6 +127,8 @@ export class Pad {
   /** Action each held button started: a new binding must not leave the old one stuck. */
   private readonly held: (ActionId | '')[] = new Array<ActionId | ''>(PAD_BUTTONS).fill('');
   private index = -1;
+  /** May look for pads (iOS: only after the first tap, see wakeAfterTap). */
+  ready = false;
   private active = false;
   private mode: 'play' | 'ui' | 'chat' = 'ui';
   private crouched = false;
@@ -123,8 +139,8 @@ export class Pad {
   constructor(deps: PadDeps) {
     this.d = deps;
     this.nav = new PadNav(deps.hover);
-    // asking for events also tells Android that the pad belongs to the page, not to the system
-    window.addEventListener('gamepadconnected', () => this.d.connected());
+    if (isIos) wakeAfterTap(() => this.listen());
+    else this.listen();
     const away = (e: Event): void => {
       if (e.isTrusted) this.setActive(false);
     };
@@ -133,8 +149,15 @@ export class Pad {
     else for (const t of ['mousedown', 'keydown']) window.addEventListener(t, away, true);
   }
 
+  /** Asking for events also tells Android that the pad belongs to the page, not to the system. */
+  private listen(): void {
+    this.ready = true;
+    window.addEventListener('gamepadconnected', () => this.d.connected());
+  }
+
   /** Once per frame, before the game. */
   update(dt: number): void {
+    if (!this.ready) return;
     const gp = this.pick();
     if (!gp) {
       if (this.index >= 0) {
@@ -251,6 +274,10 @@ export class Pad {
         if (a === 'jump') this.setCrouch(false);
         this.held[i] = a as ActionId;
         input.setPad(a as ActionId, true);
+      } else if (a === 'throwFish') {
+        this.held[i] = a; // flies when the button is let go
+        input.setPad(a, true);
+        input.pushEdge(a);
       } else input.pushEdge(a === 'nextWeapon' ? 'wheelDown' : (a as EdgeAction));
     }
     if (this.crouched && !this.d.alive()) this.setCrouch(false);

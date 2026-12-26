@@ -20,11 +20,13 @@ const HOLD_BUTTONS: [ActionId, number][] = [
 ];
 
 /** Actions that fire once per press and are consumed by the game loop. */
-export type EdgeAction = 'chat' | 'camera' | 'cats' | 'pause' | 'emote67' | 'lastWeapon' | 'wheelUp' | 'wheelDown' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6';
+export type EdgeAction = 'chat' | 'camera' | 'cats' | 'pause' | 'emote67' | 'lastWeapon' | 'swapWeapon' | 'throwFish' | 'dropMine' | 'knife' | 'wheelUp' | 'wheelDown' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6';
 
 export class Input {
   yaw = 0;
   pitch = 0;
+  /** Last word on every tick of input (quick throws, game.ts). */
+  onSample: ((s: InputSample) => void) | null = null;
   /** Desired weapon slot. */
   slot = 0;
   prevSlot = 1;
@@ -213,7 +215,9 @@ export class Input {
     this.tapped = 0;
     const emote = this.pendingEmote;
     this.pendingEmote = '';
-    return { moveX, moveZ, yaw: this.yaw, pitch: this.pitch, buttons, weapon: this.slot, emote };
+    const s: InputSample = { moveX, moveZ, yaw: this.yaw, pitch: this.pitch, buttons, weapon: this.slot, emote };
+    this.onSample?.(s);
+    return s;
   };
 
   /** True when the event hit an interactive UI element (so it must not fire the gun / grab the pointer). */
@@ -234,7 +238,7 @@ export class Input {
       this.down.add(code);
       if (!actions) return;
       for (const a of actions) {
-        if (a === 'pause' || a === 'chat' || a === 'camera' || a === 'cats' || a === 'emote67' || a === 'lastWeapon' || a.startsWith('slot')) {
+        if (a === 'pause' || a === 'chat' || a === 'camera' || a === 'cats' || a === 'emote67' || a === 'lastWeapon' || a === 'swapWeapon' || a === 'throwFish' || a === 'dropMine' || a === 'knife' || a.startsWith('slot')) {
           this.edges.push(a as EdgeAction);
         }
         if (this.enabled) {

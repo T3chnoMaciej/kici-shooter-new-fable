@@ -49,7 +49,11 @@ registerStrings({
   'act.slot4': { pl: 'Śledź wybuchowy', en: 'Explosive herring' },
   'act.slot5': { pl: 'Kupa-mina', en: 'Poop mine' },
   'act.slot6': { pl: 'Tęczowe Działo', en: 'Rainbow Cannon' },
-  'act.lastWeapon': { pl: 'Poprzednia broń', en: 'Last weapon' },
+  'act.lastWeapon': { pl: 'Ostatnio trzymana rzecz', en: 'Last held thing' },
+  'act.swapWeapon': { pl: 'Zamiana: karabin / pistolet', en: 'Swap: gun / pistol' },
+  'act.throwFish': { pl: 'Rzut śledziem', en: 'Throw a herring' },
+  'act.dropMine': { pl: 'Podłożenie kupy-miny', en: 'Plant a poop mine' },
+  'act.knife': { pl: 'Szybki cios ogórkiem', en: 'Quick cucumber hit' },
   'act.nextWeapon': { pl: 'Następna broń', en: 'Next weapon' },
   'act.nothing': { pl: '- nic -', en: '- nothing -' },
   'act.emoteWheel': { pl: 'Koło tańców', en: 'Emote wheel' },
@@ -95,10 +99,10 @@ export function actionName(a: PadAction): string {
 }
 
 /** What a gamepad button can be set to (sticks move and look, options pauses, a chat needs a keyboard). */
-export const PAD_ACTIONS: PadAction[] = ['fire', 'alt', 'jump', 'crouch', 'reload', 'ability', 'nextWeapon', 'lastWeapon', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'sprint', 'walk', 'emote67', 'emoteWheel', 'scoreboard', 'camera', 'cats', ''];
+export const PAD_ACTIONS: PadAction[] = ['fire', 'alt', 'jump', 'crouch', 'reload', 'ability', 'swapWeapon', 'throwFish', 'dropMine', 'knife', 'nextWeapon', 'lastWeapon', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'sprint', 'walk', 'emote67', 'emoteWheel', 'scoreboard', 'camera', 'cats', ''];
 
 export const ACTION_GROUPS: { id: string; actions: ActionId[] }[] = [
   { id: 'move', actions: ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'sprint', 'walk'] },
-  { id: 'fight', actions: ['fire', 'alt', 'reload', 'ability', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'lastWeapon'] },
+  { id: 'fight', actions: ['fire', 'alt', 'reload', 'ability', 'swapWeapon', 'throwFish', 'dropMine', 'knife', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'lastWeapon'] },
   { id: 'meme', actions: ['emote67', 'emoteWheel', 'chat', 'scoreboard', 'camera', 'cats', 'pause'] },
 ];

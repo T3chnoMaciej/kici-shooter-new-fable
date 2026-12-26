@@ -19,6 +19,7 @@ registerStrings({
   's.pad.off': { pl: 'Gra nie widzi jeszcze kontrolera. Sparowany? Stuknij palcem w to pole, a potem naciśnij ✕ na kontrolerze (nie PS).', en: 'The game does not see a controller yet. Paired already? Tap this box with a finger, then press ✕ on the controller (not PS).' },
   's.pad.pair': { pl: 'Parowanie: przytrzymaj Create i PS, aż zamruga, i wybierz go w ustawieniach Bluetooth.', en: 'Pairing: hold Create and PS until it blinks, then pick it in the Bluetooth settings.' },
   's.pad.none': { pl: 'Ta przeglądarka nie oddaje grze kontrolerów. Na iPhonie wyłącza je na przykład Tryb blokady (Ustawienia > Prywatność i ochrona).', en: 'This browser gives the game no controllers. On an iPhone Lockdown Mode switches them off, for example (Settings > Privacy & Security).' },
+  's.pad.reload': { pl: 'Dalej nic? Wczytaj grę ponownie', en: 'Still nothing? Reload the game' },
   's.pad.diag': { pl: 'Dla mechanika: {0}', en: 'For the mechanic: {0}' },
   's.pad.sens': { pl: 'Czułość gałki', en: 'Stick sensitivity' },
   's.pad.assist': { pl: 'Pomoc w celowaniu', en: 'Aim assist' },
@@ -307,14 +308,22 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
       const os = /OS (\d+[_.\d]*) like Mac|Version\/([\d.]+)|Android ([\d.]+)/.exec(navigator.userAgent)?.[0] ?? '?';
       const diag =
         (g || api !== 'ok' ? '' : t('s.pad.pair') + ' ') +
-        t('s.pad.diag', [`API ${api}`, `pady ${pads.length}`, ...pads.map((p) => `${p.id} / ${p.mapping || 'raw'} / ${p.buttons.length}+${p.axes.length}`), `fokus ${document.hasFocus() ? 1 : 0}`, isStandalone ? 'app' : 'www', os].join(', '));
+        t('s.pad.diag', [`API ${api}`, `pady ${pads.length}`, ...pads.map((p) => `${p.id} / ${p.mapping || 'raw'} / ${p.buttons.length}+${p.axes.length}`), `fokus ${document.hasFocus() ? 1 : 0}`, isStandalone ? 'app' : 'www', os, __BUILD__].join(', '));
       if (say.textContent !== text) say.textContent = text;
       if (more.textContent !== diag) more.textContent = diag;
       box.classList.toggle('is-on', !!g);
     };
     look();
     const timer = window.setInterval(() => (box.isConnected ? look() : window.clearInterval(timer)), 100);
-    return box;
+    // a fresh page asks iOS again, this time from an app that is surely awake; a match would be lost, so not there
+    if (ctx.overlay) return box;
+    const again = btn(t('s.pad.reload'), { cls: 'ksm-btn-sm', color: 'var(--paper)', onClick: () => location.reload() });
+    again.hidden = true;
+    const offer = window.setInterval(() => {
+      if (!box.isConnected) window.clearInterval(offer);
+      again.hidden = box.classList.contains('is-on');
+    }, 4000);
+    return h('div', { class: 'ksm-padbox' }, box, again);
   };
 
   const paintPad = (): void => {
