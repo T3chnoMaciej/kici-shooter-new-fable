@@ -102,6 +102,9 @@ export function resetPlayerCore(core: PlayerCore, classId: ClassId, kits?: Kits)
   core.burstLeft = 0;
   core.spin = 0;
   core.zoom = false;
+  core.aim = 0;
+  core.sprint = false;
+  core.sprintT = 0;
   core.fireRateMul = 1;
   core.abilityCd = 0;
   core.abilityT = 0;
@@ -167,6 +170,9 @@ export function copyPlayerCore(dst: PlayerCore, src: PlayerCore): PlayerCore {
   dst.burstLeft = src.burstLeft;
   dst.spin = src.spin;
   dst.zoom = src.zoom;
+  dst.aim = src.aim ?? 0;
+  dst.sprint = src.sprint ?? false;
+  dst.sprintT = src.sprintT ?? 0;
   dst.fireRateMul = src.fireRateMul;
   dst.abilityCd = src.abilityCd;
   dst.abilityT = src.abilityT;
@@ -246,6 +252,7 @@ export function stepPlayer(core: PlayerCore, cmd: InputCmd, world: CollisionWorl
       core.emote = cmd.emote;
       core.emoteT = ticks;
       core.zoom = false;
+      core.aim = 0;
       core.spin = 0;
       core.burstLeft = 0;
       out.emoteStarted = cmd.emote;

@@ -232,7 +232,11 @@ export interface ViewModelInput {
   speed: number;
   onGround: boolean;
   velY: number;
+  /** Aiming: a real scope hides the gun, sights bring it to the middle. */
   zoom: boolean;
+  scope: boolean;
+  /** Running with the gun down. */
+  sprint: boolean;
   /** Minigun spin 0..1 */
   spin: number;
   reloading: boolean;

@@ -35,6 +35,17 @@ export const GRAVITY = 20;
 export const RUN_SPEED = 6.2;
 export const WALK_SPEED_MUL = 0.52;
 export const CROUCH_SPEED_MUL = 0.42;
+/** Sprint: forward only, no shooting, no aiming. */
+export const SPRINT_SPEED_MUL = 1.35;
+/** Sprinting on top of zoomies and fast cats never gets beyond this (x RUN_SPEED), unless they are faster anyway. */
+export const SPRINT_MAX_MUL = 1.75;
+/** The gun needs this long to come up after a sprint. */
+export const SPRINT_OUT_S = 0.17;
+/** Walking speed while looking down the sights (a real scope: 0.5). */
+export const ADS_MOVE_MUL = 0.68;
+export const SCOPE_MOVE_MUL = 0.5;
+/** Sights narrower than this are a real scope: round overlay, instant, very accurate. */
+export const SCOPE_FOV = 40;
 export const GROUND_ACCEL = 11; // Quake-style accelerate constant
 export const GROUND_FRICTION = 7.2;
 export const STOP_SPEED = 2.2;

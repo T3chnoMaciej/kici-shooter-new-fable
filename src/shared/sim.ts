@@ -256,6 +256,8 @@ export class SimPlayer implements SimPlayerView {
   cosmetics: Cosmetics;
   /** Tuned guns used from the next spawn on. */
   kits: Kits;
+  /** Damage multiplier against people (bots). */
+  readonly harm: number;
   ping = 0;
   pingRoster = 0;
   readonly core: PlayerCore;
@@ -333,6 +335,7 @@ export class SimPlayer implements SimPlayerView {
     this.level = info.level;
     this.cosmetics = info.cosmetics;
     this.kits = info.kits ?? {};
+    this.harm = info.harm ?? 1;
     this.nextClass = classId;
     this.core = createPlayerCore(classId);
     this.core.frozen = true;
@@ -1167,6 +1170,7 @@ export class GameSim implements IGameSim {
     let dmg = raw;
     const foreign = attacker !== null && attacker !== victim;
     if (foreign && attacker.mode67T > 0) dmg *= MODE67_DAMAGE_MUL;
+    if (foreign && attacker.bot && !victim.bot) dmg *= attacker.harm;
     if (victim.chonkT > 0) dmg *= CHONK_DAMAGE_TAKEN_MUL;
     let absorbed = 0;
     if (victim.armor > 0 && armorPen < 1) {
@@ -1232,6 +1236,8 @@ export class GameSim implements IGameSim {
     vc.emote = '';
     vc.emoteT = 0;
     vc.zoom = false;
+    vc.aim = 0;
+    vc.sprint = false;
     vc.spin = 0;
     vc.abilityT = 0;
     vc.vel.x = 0;
@@ -2099,6 +2105,8 @@ export class GameSim implements IGameSim {
       if (!p.alive) this.spawn(p); // everybody attends the ceremony
       p.core.frozen = true;
       p.core.zoom = false;
+      p.core.aim = 0;
+      p.core.sprint = false;
       p.core.spin = 0;
       p.core.emote = '';
       p.core.emoteT = 0;

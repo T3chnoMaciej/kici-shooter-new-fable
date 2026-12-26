@@ -129,6 +129,25 @@ describe('bots', () => {
     expect(st.groupKills[0]).toBeGreaterThan(st.groupKills[1]);
   }, 120000);
 
+  it('hurt people less than each other, and do not all jump on the same one', () => {
+    const lost = (level: BotLevel): number => {
+      const sim = new GameSim({ map: stubArena('stub', 'Stub'), matchS: 100000, fragLimit: 1000000, seed: 5, mapPool: ['stub'], noWarmup: true });
+      const me = sim.addPlayer({ name: 'Kot', classId: 'psotka', cosmetics: { hat: 'none', skin: 'default', title: '' }, bot: false, level: 1 });
+      const m = new BotManager(sim, level, 9);
+      for (let i = 0; i < 7; i++) m.addBot();
+      for (let t = 0; t < 7200; t++) {
+        m.update();
+        sim.step();
+        sim.drainEvents();
+      }
+      return sim.getPlayer(me)!.deaths;
+    };
+    const [easy, normal, hard] = [lost('kociak'), lost('dachowiec'), lost('sigma')];
+    console.log(`[bots] a cat standing still for two minutes naps ${easy} / ${normal} / ${hard} times`);
+    expect(easy).toBeLessThan(normal);
+    expect(normal).toBeLessThanOrEqual(hard);
+  }, 120000);
+
   it('11 bots are cheap', () => {
     const map = realMaps.length > 0 ? realMaps[0] : stubArena('stub', 'Stub');
     const st = run(map, [{ level: 'dachowiec', n: 11 }], 3000, 367);

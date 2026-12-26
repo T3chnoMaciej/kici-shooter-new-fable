@@ -7,6 +7,7 @@
  */
 import type { CollisionWorld } from './api';
 import {
+  ADS_MOVE_MUL,
   AIR_ACCEL,
   AIR_WISH_CAP,
   CROUCH_SPEED_MUL,
@@ -21,9 +22,15 @@ import {
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
   RUN_SPEED,
+  SCOPE_FOV,
+  SCOPE_MOVE_MUL,
+  SPRINT_MAX_MUL,
+  SPRINT_OUT_S,
+  SPRINT_SPEED_MUL,
   STEP_HEIGHT,
   STOP_SPEED,
   WALK_SPEED_MUL,
+  secToTicks,
 } from './constants';
 import { WEAPONS } from './defs';
 import { BTN } from './types';
@@ -87,10 +94,28 @@ export function stepMovement(core: PlayerCore, cmd: InputCmd, world: CollisionWo
   }
   let maxSpeed = RUN_SPEED * core.speedMul;
   const wid = core.weapons[core.weapon];
-  if (wid) maxSpeed *= WEAPONS[wid].moveMul;
+  const held = wid ? WEAPONS[wid] : undefined;
+  if (held) maxSpeed *= held.moveMul;
+  // Sprint: forwards, standing, gun down. Pulling the trigger or raising the sights ends it on the spot.
+  const aims = (buttons & BTN.ALT) !== 0 && held !== undefined && held.zoomFov > 0;
+  const sprint =
+    (buttons & BTN.SPRINT) !== 0 &&
+    moveZ > 0.3 &&
+    moveZ >= Math.abs(moveX) * 0.7 &&
+    !aims &&
+    (buttons & (BTN.FIRE | BTN.CROUCH | BTN.WALK)) === 0 &&
+    crouch < 0.5 &&
+    (core.onGround || core.sprint === true);
+  core.sprint = sprint;
+  if (sprint) {
+    core.sprintT = secToTicks(SPRINT_OUT_S);
+    wishLen = 1;
+    maxSpeed = Math.max(maxSpeed, Math.min(maxSpeed * SPRINT_SPEED_MUL, RUN_SPEED * SPRINT_MAX_MUL));
+  } else if ((core.sprintT ?? 0) > 0) core.sprintT = (core.sprintT ?? 0) - 1;
   if ((buttons & BTN.WALK) !== 0) maxSpeed *= WALK_SPEED_MUL;
   maxSpeed *= 1 + (CROUCH_SPEED_MUL - 1) * crouch;
-  if (core.zoom) maxSpeed *= 0.5;
+  if (core.zoom && held && held.zoomFov < SCOPE_FOV) maxSpeed *= SCOPE_MOVE_MUL;
+  else maxSpeed *= 1 - (1 - ADS_MOVE_MUL) * (core.aim ?? 0);
   const wishSpeed = maxSpeed * wishLen;
 
   // --- jumping ---

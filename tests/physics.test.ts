@@ -362,6 +362,32 @@ describe('ground movement', () => {
     expect(c.pitch).toBeCloseTo(1.55, 9);
   });
 
+  it('sprint: forwards only, ended by the trigger, the sights and a crouch, then the gun needs a moment', () => {
+    const world = buildCollisionWorld(mkMap([floor()]));
+    const speed = (over: Parameters<typeof mkCmd>[0]): number => {
+      const c = mkCore(0, 0, 0);
+      c.weapons = ['miauk47', '', '', '', '', ''];
+      run(c, world, mkCmd(over), 60);
+      return hspeed(c) / (RUN_SPEED * 0.93);
+    };
+    const S = BTN.SPRINT;
+    expect(speed({ moveZ: 1, buttons: S })).toBeCloseTo(1.35, 2);
+    expect(speed({ moveZ: 1, moveX: 1, buttons: S })).toBeCloseTo(1.35, 2);
+    expect(speed({ moveZ: 0.5, buttons: S })).toBeCloseTo(1.35, 2);
+    for (const slow of [{ moveZ: -1 }, { moveX: 1 }, { moveZ: 1, buttons: BTN.FIRE }, { moveZ: 1, buttons: BTN.ALT }]) expect(speed({ ...slow, buttons: S | (slow.buttons ?? 0) })).toBeLessThan(1.01);
+    const c = mkCore(0, 0, 0);
+    run(c, world, mkCmd({ moveZ: 1, buttons: S }), 30);
+    expect(c.sprint).toBe(true);
+    const wait = c.sprintT!;
+    expect(wait).toBeGreaterThan(5);
+    run(c, world, mkCmd({ moveZ: 1, buttons: S | BTN.FIRE }), wait - 1);
+    expect([c.sprint, c.sprintT]).toEqual([false, 1]);
+    // fast cats do not break the sound barrier
+    c.speedMul = 1.7;
+    run(c, world, mkCmd({ moveZ: 1, buttons: S }), 90);
+    expect(hspeed(c)).toBeLessThan(RUN_SPEED * 1.76);
+  });
+
   it('slides along a wall without sticking', () => {
     // Wall made of several adjacent boxes: the seams must not catch the player.
     const solids: Solid[] = [floor()];

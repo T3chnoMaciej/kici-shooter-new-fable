@@ -285,7 +285,7 @@ async function gamepad() {
   await pad('stick("r", 0, 0)');
   await page.evaluate('window.__kici.menus.back()');
 
-  await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 14, fragLimit: 50 })');
+  await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 18, fragLimit: 50 })');
   await waitFor(page, `${PHASE} === "live" && !window.__kici.menus.visible && ${GAME}.client.view.local.alive`, 40000, 'pad: live');
   const me = `${GAME}.client.view.local`;
   const before = await page.evaluate(`({ x: ${me}.core.pos.x, z: ${me}.core.pos.z, yaw: window.__kici.input.yaw })`);
@@ -301,10 +301,18 @@ async function gamepad() {
   if (Math.hypot(after.x - before.x, after.z - before.z) < 0.5) fail('pad: the left stick does not move the cat');
   if (!(after.yaw < before.yaw - 0.3)) fail('pad: the right stick does not turn right');
   if (after.ammo >= 40) fail('pad: R2 does not fire');
+  await pad('stick("l", 0, -1)');
+  await pad('press(10)');
+  await page.waitForTimeout(500);
+  await shot(page, 'pad-sprint');
+  await want(page, `${me}.core.sprint || !${me}.alive`, 'pad: L3 does not sprint');
+  await pad('stick("l", 0, 0)');
+  await page.waitForTimeout(200);
+  await want(page, `!${me}.core.sprint`, 'pad: the sprint goes on after the stick was let go');
   await pad('hold(6)');
   await page.waitForTimeout(400);
   await shot(page, 'pad-sight');
-  await want(page, `${me}.core.zoom || !${me}.alive`, 'pad: L2 does not aim down the bottle cap sight');
+  await want(page, `${me}.core.zoom || !${me}.alive`, 'pad: L2 does not aim');
   await pad('free(6)');
   await pad('hold(12)');
   await pad('stick("r", 0, -1)');

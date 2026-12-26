@@ -79,8 +79,9 @@ npm run e2e          # headless browser smoke test of every arena + online play
 | Action | Key |
 | --- | --- |
 | Move | W A S D |
-| Jump / crouch / walk | Space / Ctrl / Shift |
-| Fire / alt fire (scope, spin-up) | Left / right mouse |
+| Sprint | hold Shift |
+| Jump / crouch / walk quietly | Space / Ctrl / Z |
+| Fire / aim (every gun; scope, spin-up) | Left / right mouse |
 | Reload | R |
 | Class ability | E or Q |
 | Weapons | 1 primary, 2 pistol, 3 cucumber, 4 or G herring, 5 or X poop mine, 6 super weapon, F last weapon, wheel |
@@ -100,12 +101,13 @@ and press any button. The thumb buttons disappear until a finger touches the scr
 | Action | Button |
 | --- | --- |
 | Move / look | left / right stick |
-| Fire / scope, sight, spin-up | R2 / L2 |
+| Fire / aim | R2 / L2 |
+| Sprint | L3 (press once) |
 | Jump / crouch (toggle) / reload | cross / circle / square |
 | Next weapon / last weapon | triangle / d-pad left |
 | Ability / herring / poop mine / cucumber | R1 / L1 / d-pad down / R3 |
-| Emote wheel (hold, point with a stick) / SIX SEVEN | d-pad up / L3 |
-| Camera / change cat / scoreboard | d-pad right / touchpad / Create |
+| Emote wheel (hold, point with a stick) / SIX SEVEN | d-pad up / d-pad right |
+| Change cat / scoreboard | touchpad / Create |
 | Pause | Options |
 | Menus | d-pad or left stick, cross = select, circle = back, L1 R1 = tabs, right stick = scroll |
 

@@ -7,7 +7,7 @@ import { buildCollisionWorld } from '../shared/collision';
 import type { CollisionWorld } from '../shared/api';
 import { CLASSES, PICKUP_INFO, WEAPONS } from '../shared/defs';
 import { earnGunXp, kitsOf, type GunGain } from '../shared/gunsmith';
-import { activeWeapon } from '../shared/weapon-step';
+import { activeWeapon, aimFov, isScope } from '../shared/weapon-step';
 import { DANCE67_SECONDS, EYE_HEIGHT, RUN_SPEED } from '../shared/constants';
 import { levelFromXp, xpForMatch } from '../shared/progression';
 import { KF, PF, PW, SLOT, type EmoteId, type GameEvent, type MapDef, type MatchResult, type Vec3, type WeaponId } from '../shared/types';
@@ -131,6 +131,8 @@ export class Game {
     onGround: true,
     velY: 0,
     zoom: false,
+    scope: false,
+    sprint: false,
     spin: 0,
     reloading: false,
     reloadProgress: 0,
@@ -403,7 +405,8 @@ export class Game {
       if (want !== this.askedClass) c.setClass((this.askedClass = want));
     }
     const local0 = view.local;
-    input.zoomFov = local0?.core.zoom ? (activeWeapon(local0.core)?.zoomFov ?? 0) : 0;
+    const aimed = local0?.core.zoom ? activeWeapon(local0.core) : undefined;
+    input.zoomFov = aimed?.zoomFov ?? 0;
     if (local0 && local0.alive) {
       // follow weapon switches forced by the sim (rainbow cannon pickup, last herring thrown...)
       const st = local0.core.switchTo;
@@ -447,6 +450,8 @@ export class Game {
       vi.onGround = core.onGround;
       vi.velY = core.vel.y;
       vi.zoom = core.zoom;
+      vi.scope = !!def && isScope(def);
+      vi.sprint = core.sprint === true;
       vi.spin = core.spin;
       vi.reloading = core.reloadT > 0;
       vi.reloadProgress = def && core.reloadT > 0 && def.reloadS > 0 ? 1 - core.reloadT / (def.reloadS * 60) : 0;
@@ -800,7 +805,8 @@ export class Game {
       }
       cam.rotation.set(pitch, yaw, 0, 'YXZ');
       const core = local.core;
-      if (core.zoom) targetFov = Math.min(s.fov, activeWeapon(core)?.zoomFov || s.fov);
+      const held = activeWeapon(core);
+      if (core.zoom && held) targetFov = Math.min(s.fov, aimFov(held, s.fov));
       else {
         const sp = Math.hypot(core.vel.x, core.vel.z);
         if (sp > RUN_SPEED * 1.15) targetFov = s.fov + Math.min(12, (sp - RUN_SPEED * 1.15) * 1.6);

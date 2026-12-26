@@ -332,24 +332,24 @@ export function leaderboardScreen(ctx: ScreenCtx): Screen {
 // How to play
 // ---------------------------------------------------------------------------
 
-const KEY_ROWS: ActionId[][] = [['forward', 'left', 'back', 'right'], ['jump'], ['crouch'], ['walk'], ['fire'], ['alt'], ['reload'], ['ability'], ['emote67'], ['emoteWheel'], ['scoreboard'], ['camera']];
+const KEY_ROWS: ActionId[][] = [['forward', 'left', 'back', 'right'], ['jump'], ['crouch'], ['sprint'], ['walk'], ['fire'], ['alt'], ['reload'], ['ability'], ['emote67'], ['emoteWheel'], ['scoreboard'], ['camera']];
 /** Phone version of the key list: [what you touch, what it does]. */
 const TOUCH_ROWS: [L10n, L10n][] = [
-  [{ pl: 'Lewy kciuk', en: 'Left thumb' }, { pl: 'Chodzenie. Leciutko = na paluszkach', en: 'Walking. Gently = on tiptoe' }],
+  [{ pl: 'Lewy kciuk', en: 'Left thumb' }, { pl: 'Chodzenie. Daleko do przodu = sprint', en: 'Walking. Far forwards = sprint' }],
   [{ pl: 'Prawy kciuk', en: 'Right thumb' }, { pl: 'Rozglądanie się i celowanie', en: 'Looking around and aiming' }],
   [{ pl: 'Duży guzik', en: 'Big button' }, { pl: 'Strzał. Przeciągnij, żeby celować', en: 'Fire. Drag it to aim' }],
-  [{ pl: 'Małe guziki', en: 'Small buttons' }, { pl: 'Skok, kucanie, przeładowanie, luneta', en: 'Jump, crouch, reload, scope' }],
+  [{ pl: 'Małe guziki', en: 'Small buttons' }, { pl: 'Celowanie, skok, kucanie, przeładowanie', en: 'Aim, jump, crouch, reload' }],
   [{ pl: 'Okrągła ikonka', en: 'Round icon' }, { pl: 'Kocia zdolność', en: 'Cat ability' }],
   [{ pl: 'Pasek na dole', en: 'Bottom strip' }, { pl: 'Zmiana broni', en: 'Switching weapons' }],
   [{ pl: 'Góra po lewej', en: 'Top left' }, { pl: 'Pauza, tabela, czat, tańce, kamera, 67', en: 'Pause, scores, chat, dances, camera, 67' }],
 ];
 const TOUCH_WALK: L10n[] = [
   { pl: 'To jest kotek. Lewy kciuk prowadzi kotka. Połóż go po lewej stronie, a drążek sam wyrośnie.', en: 'This is a kitty. The left thumb walks the kitty. Put it on the left side and a joystick grows there.' },
-  { pl: 'Popchnij leciutko, a kotek idzie na paluszkach: cicho i celnie.', en: 'Push gently and the kitty walks on tiptoe: quiet and accurate.' },
+  { pl: 'Popchnij leciutko, a kotek idzie na paluszkach. Popchnij daleko do przodu, aż do strzałek, a kotek sprintuje.', en: 'Push gently and the kitty walks on tiptoe. Push far forwards, up to the arrows, and the kitty sprints.' },
   { pl: 'Prawy kciuk kręci główką. Przeciągaj po ekranie, gdzie chcesz.', en: 'The right thumb turns the head. Drag anywhere on the screen.' },
   { pl: 'Duży guzik robi pif-paf. Trzymaj go i przeciągaj, a kotek strzela i celuje naraz.', en: 'The big button goes pew-pew. Hold it and drag, and the kitty shoots and aims at once.' },
   { pl: 'Obok jest skok, kucanie (stuknij raz, stuknij drugi raz) i przeładowanie. Kto nie przeładowuje, robi klik.', en: 'Next to it are jump, crouch (tap on, tap off) and reload. A kitty who does not reload goes click.' },
-  { pl: 'Guzik lunety albo rozkręcania pojawia się tylko przy zabawkach, które to umieją.', en: 'The scope or spin-up button shows up only for toys that can do it.' },
+  { pl: 'Guzik z lupą celuje. Stuknij raz, stuknij drugi raz. Chodzisz wolniej, trafiasz lepiej.', en: 'The magnifier button aims. Tap on, tap off. You walk slower and hit better.' },
   { pl: 'Okrągła ikonka to kocia zdolność. Stuknij. Sama się nie stuknie.', en: 'The round icon is your cat ability. Tap it. It will not tap itself.' },
   { pl: 'Na dole leżą zabawki: broń, Psik, Ogórek, Śledź i Kupa-Mina. Stuknij tę, którą chcesz.', en: 'Your toys lie at the bottom: main weapon, Squirt, Cucumber, Herring and Poop Mine. Tap the one you want.' },
   { pl: 'Pierwsze strzały lecą prosto. Potem broń ucieka w górę. Ciągnij kciuk w dół.', en: 'The first shots fly straight. Then the gun climbs. Pull your thumb down.' },

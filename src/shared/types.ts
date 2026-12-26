@@ -125,7 +125,8 @@ export const BTN = {
   CROUCH: 8,
   RELOAD: 16,
   ABILITY: 32,
-  WALK: 64, // shift: slow, silent, accurate
+  WALK: 64, // slow, silent, accurate
+  SPRINT: 128, // fast, forward only, the gun is down
 } as const;
 
 /** One simulation tick worth of player input. Produced client side (or by a bot). */
@@ -211,10 +212,12 @@ export interface WeaponDef {
   recoilRecoverS: number;
   /** Movement speed multiplier while holding this weapon. */
   moveMul: number;
-  /** Scoped FOV in degrees when ALT is held (0 = no scope). */
+  /** FOV in degrees when aiming with ALT, for a 90 degree view (0 = this toy cannot aim, below SCOPE_FOV = a real scope). */
   zoomFov: number;
   /** Sights that only steady the hand: spread multiplier while zoomed (undefined = a real scope, SCOPED_SPREAD_MUL). */
   zoomSpread?: number;
+  /** Seconds to bring such sights up to the eye. */
+  adsS?: number;
   /** Spin-up time in seconds before firing starts (minigun). 0 = none. */
   spinUpS: number;
   silent: boolean;
@@ -509,8 +512,13 @@ export interface PlayerCore {
   burstLeft: number;
   /** Minigun spin 0..1. */
   spin: number;
-  /** Scoped in. */
+  /** Aiming (scope or sights). */
   zoom: boolean;
+  /** How far the sights are up, 0..1 (always 0 for real scopes). Missing = 0 (older servers), like the two below. */
+  aim?: number;
+  sprint?: boolean;
+  /** Ticks until the gun is up again after a sprint. */
+  sprintT?: number;
   /** Fire-rate multiplier from powerups. */
   fireRateMul: number;
   /** Ticks until the ability may be used again. */
