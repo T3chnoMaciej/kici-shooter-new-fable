@@ -423,6 +423,9 @@ async function iosTap() {
   await page.locator('.ksm-nav-small', { hasText: 'Ustawienia' }).tap();
   await page.waitForTimeout(600);
   await page.locator('.ksm-tab').nth(2).tap();
+  await page.waitForTimeout(4300);
+  page.once('dialog', (d) => d.accept());
+  await page.locator('.ksm-padbox .ksm-btn').tap(); // "still nothing?": a system window, then the pad shows up
   await page.evaluate('window.__pad.plug()');
   await page.waitForTimeout(300);
   await want(page, 'document.documentElement.classList.contains("is-pad") && !!document.querySelector(".ksm-padstate.is-on")', 'ios: the pad is not seen after a tap');

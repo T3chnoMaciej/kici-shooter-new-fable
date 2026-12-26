@@ -10,7 +10,7 @@
 import type { AimHelp } from './aim-assist';
 import type { EdgeAction, Input } from './input';
 import { PadNav } from './pad-nav';
-import { setPadActive } from './pad-labels';
+import { padsReady, setPadActive, setPadsReady } from './pad-labels';
 import { isIos, isTouch } from './platform';
 import type { ActionId, PadAction, Settings } from './store';
 
@@ -127,8 +127,6 @@ export class Pad {
   /** Action each held button started: a new binding must not leave the old one stuck. */
   private readonly held: (ActionId | '')[] = new Array<ActionId | ''>(PAD_BUTTONS).fill('');
   private index = -1;
-  /** May look for pads (iOS: only after the first tap, see wakeAfterTap). */
-  ready = false;
   private active = false;
   private mode: 'play' | 'ui' | 'chat' = 'ui';
   private crouched = false;
@@ -151,13 +149,13 @@ export class Pad {
 
   /** Asking for events also tells Android that the pad belongs to the page, not to the system. */
   private listen(): void {
-    this.ready = true;
+    setPadsReady();
     window.addEventListener('gamepadconnected', () => this.d.connected());
   }
 
   /** Once per frame, before the game. */
   update(dt: number): void {
-    if (!this.ready) return;
+    if (!padsReady()) return;
     const gp = this.pick();
     if (!gp) {
       if (this.index >= 0) {

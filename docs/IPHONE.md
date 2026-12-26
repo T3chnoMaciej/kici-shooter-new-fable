@@ -46,6 +46,9 @@ the Gamepad API with the standard layout. The browser shows a pad only after a b
 
 - **iOS gives the pad only to a page that was tapped.** WebKit sends pad input to the view that is the first responder, so:
   a finger tap on the page, then a button (not PS). iOS 26.0 may take the pad away again after circle; Safari 26.1 fixed it.
+- **iOS starts watching controllers only when a page first asks while it is the active view.** A home-screen app that asks
+  during launch may never get a pad, however often it is tapped (read from the WebKit sources, not documented by Apple).
+  So on iOS nothing may touch `navigator.getGamepads` or `gamepadconnected` before the first tap: check `padsReady()`.
 - Settings > Gamepad shows live what the browser hands over (`pady 0` = nothing yet, `API brak` = Lockdown Mode).
 - `src/client/gamepad.ts` reads the pad once per frame and feeds the same `Input` as keyboard and touch.
 - `src/client/pad-nav.ts` walks over whatever buttons are on the screen, so new screens need nothing special.
