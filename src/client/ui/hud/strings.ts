@@ -19,6 +19,8 @@ export const HUD_STRINGS: Record<string, L10n> = {
   // weapon
   'hud.reload': { pl: 'PRZEŁADUJ [{0}]', en: 'RELOAD [{0}]' },
   'hud.nextcat': { pl: 'Po odrodzeniu: {0}', en: 'After respawn: {0}' },
+  'hud.gun.level': { pl: 'poz. {0}', en: 'lvl {0}' },
+  'hud.gun.max': { pl: 'MAX', en: 'MAX' },
   'hud.reload.touch': { pl: 'PRZEŁADUJ', en: 'RELOAD' },
   'hud.reloading': { pl: 'Kot ładuje. Kot jest zajęty.', en: 'Cat reloads. Cat is busy.' },
   'hud.noammo': { pl: 'PUSTO. Zmień zabawkę.', en: 'EMPTY. Pick another toy.' },
@@ -92,6 +94,7 @@ export const HUD_STRINGS: Record<string, L10n> = {
   // emotes
   'hud.emote.title': { pl: 'Tańce', en: 'Dances' },
   'hud.emote.hint.touch': { pl: 'stuknij minkę', en: 'tap a face' },
+  'hud.emote.hint.pad': { pl: 'wychyl gałkę, puść przycisk', en: 'tilt the stick, release the button' },
   'hud.emote.hint': { pl: 'rusz myszką, puść klawisz', en: 'move the mouse, release the key' },
 
   // scoreboard
@@ -128,10 +131,16 @@ export const HUD_STRINGS: Record<string, L10n> = {
   'hud.pause.offline': { pl: 'Mecz gra dalej. Koty nie znają pauzy.', en: 'The match keeps going. Cats do not do pause.' },
   'hud.pause.online': { pl: 'To jest internet. Internetu nie da się zatrzymać.', en: 'This is the internet. You cannot pause the internet.' },
   'hud.pause.resume': { pl: 'Wróć do gry', en: 'Back to the game' },
-  'hud.pause.cats': { pl: 'Koty', en: 'Cats' },
+  'hud.pause.cats': { pl: 'Koty i broń', en: 'Cats and guns' },
+  'hud.pause.ceremony': { pl: 'Mecz się skończył. Możesz iść po ciastko.', en: 'The match is over. You may go get a cookie.' },
+  'hud.pause.resume.ceremony': { pl: 'Wróć do bajki', en: 'Back to the story' },
   'hud.pause.settings': { pl: 'Ustawienia', en: 'Settings' },
   'hud.pause.quit': { pl: 'Wyjdź do menu', en: 'Quit to menu' },
   'hud.pause.sticker': { pl: 'przerwa na mleko', en: 'milk break' },
+
+  // result + vote corner buttons
+  'hud.endbar.menu': { pl: 'Pauza', en: 'Pause' },
+  'hud.endbar.quit': { pl: 'Wyjdź do menu', en: 'Quit to menu' },
 
   // result
   'hud.res.title': { pl: 'I to już koniec bajki.', en: 'And that is the end of the story.' },
@@ -152,10 +161,15 @@ export const HUD_STRINGS: Record<string, L10n> = {
   'hud.res.kind.skin': { pl: 'malowanie', en: 'skin' },
   'hud.res.kind.emote': { pl: 'taniec', en: 'dance' },
   'hud.res.kind.title': { pl: 'tytuł', en: 'title' },
+  'hud.res.gunup': { pl: 'BROŃ ROŚNIE!', en: 'GUN LEVEL UP!' },
+  'hud.res.gun': { pl: '{0} - poziom {1}', en: '{0} - level {1}' },
+  'hud.res.gun.steady': { pl: 'celniej i spokojniej', en: 'steadier than before' },
+  'hud.res.gun.xp': { pl: '{0} poz. {1}', en: '{0} lvl {1}' },
   'hud.res.nothing': { pl: 'Dziś bez naklejek. Jutro też jest dzień.', en: 'No stickers today. Tomorrow is another day.' },
 
   // vote
   'hud.vote.title': { pl: 'Którą bajkę czytamy teraz?', en: 'Which story do we read next?' },
+  'hud.vote.hint.pad': { pl: 'Wybierz okładkę: ✕. Pauza: Options', en: 'Pick a cover: ✕. Pause: Options' },
   'hud.vote.hint.touch': { pl: 'Stuknij okładkę', en: 'Tap a cover' },
   'hud.vote.hint': { pl: 'Kliknij okładkę albo wciśnij 1, 2, 3', en: 'Click a cover or press 1, 2, 3' },
   'hud.vote.yours': { pl: 'twój głos', en: 'your vote' },

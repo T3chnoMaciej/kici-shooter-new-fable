@@ -92,6 +92,7 @@ import {
   secToTicks,
 } from './constants';
 import { CLASSES, WEAPONS } from './defs';
+import { GUN_XP_DAMAGE, GUN_XP_HEAD, GUN_XP_KILL, isGun, tunedWeapon, type Kits } from './gunsmith';
 import { Rng, clamp, r2, r3, toV3r, viewDir } from './math';
 import { buildCollisionWorld } from './collision';
 import { clonePlayerCore, createPlayerCore, emoteTicks, eyePosition, newStepOutput, resetPlayerCore, resetStepOutput, stepPlayer } from './player-step';
@@ -253,6 +254,8 @@ export class SimPlayer implements SimPlayerView {
   bot: boolean;
   level: number;
   cosmetics: Cosmetics;
+  /** Tuned guns used from the next spawn on. */
+  kits: Kits;
   ping = 0;
   pingRoster = 0;
   readonly core: PlayerCore;
@@ -308,6 +311,7 @@ export class SimPlayer implements SimPlayerView {
   fishKills = 0;
   meleeKills = 0;
   damage = 0;
+  readonly gunXp: Partial<Record<WeaponId, number>> = {};
 
   // lag compensation history (ring buffers indexed by tick % HIST)
   readonly hx = new Float64Array(HIST);
@@ -328,6 +332,7 @@ export class SimPlayer implements SimPlayerView {
     this.bot = info.bot;
     this.level = info.level;
     this.cosmetics = info.cosmetics;
+    this.kits = info.kits ?? {};
     this.nextClass = classId;
     this.core = createPlayerCore(classId);
     this.core.frozen = true;
@@ -517,26 +522,43 @@ export class GameSim implements IGameSim {
     const p = this.byId[id];
     if (!p || !isClassId(classId)) return;
     p.nextClass = classId;
-    if ((this.phase === 'warmup' || (this.phase === 'live' && p.untouched)) && p.alive && p.core.classId !== classId) {
-      // still on the starting line (or picking a cat right after a respawn): swap the cat in place
-      const c = p.core;
-      const x = c.pos.x;
-      const y = c.pos.y;
-      const z = c.pos.z;
-      const yaw = c.yaw;
-      const pitch = c.pitch;
-      resetPlayerCore(c, classId);
-      c.pos.x = x;
-      c.pos.y = y;
-      c.pos.z = z;
-      c.yaw = yaw;
-      c.pitch = pitch;
-      c.frozen = this.phase !== 'live';
-      c.lastButtons = p.cmd.buttons;
-      p.hp = CLASSES[classId].hp;
-      p.armor = CLASSES[classId].armor;
+    if (p.core.classId !== classId && this.onStartingLine(p)) {
+      this.swapInPlace(p);
       this.rosterVersion++;
     }
+  }
+
+  setKits(id: number, kits: Kits): void {
+    const p = this.byId[id];
+    if (!p || !kits) return;
+    p.kits = kits;
+    const [primary, sidearm] = CLASSES[p.core.classId].loadout;
+    const fits = (kits[primary] ?? '') === p.core.kits?.[SLOT.PRIMARY] && (kits[sidearm] ?? '') === p.core.kits?.[SLOT.SIDEARM];
+    if (!fits && this.onStartingLine(p)) this.swapInPlace(p);
+  }
+
+  /** Warmup, or fresh from a respawn without having touched anything: the cat may still be swapped in place. */
+  private onStartingLine(p: SimPlayer): boolean {
+    return p.alive && (this.phase === 'warmup' || (this.phase === 'live' && p.untouched));
+  }
+
+  private swapInPlace(p: SimPlayer): void {
+    const c = p.core;
+    const x = c.pos.x;
+    const y = c.pos.y;
+    const z = c.pos.z;
+    const yaw = c.yaw;
+    const pitch = c.pitch;
+    resetPlayerCore(c, p.nextClass, p.kits);
+    c.pos.x = x;
+    c.pos.y = y;
+    c.pos.z = z;
+    c.yaw = yaw;
+    c.pitch = pitch;
+    c.frozen = this.phase !== 'live';
+    c.lastButtons = p.cmd.buttons;
+    p.hp = CLASSES[p.nextClass].hp;
+    p.armor = CLASSES[p.nextClass].armor;
   }
 
   setCosmetics(id: number, cosmetics: Cosmetics): void {
@@ -751,7 +773,7 @@ export class GameSim implements IGameSim {
   private spawn(p: SimPlayer): void {
     const core = p.core;
     if (core.classId !== p.nextClass) this.rosterVersion++;
-    resetPlayerCore(core, p.nextClass);
+    resetPlayerCore(core, p.nextClass, p.kits);
     const cls = CLASSES[core.classId];
 
     const spawns = this.map.spawns;
@@ -916,7 +938,7 @@ export class GameSim implements IGameSim {
   // -------------------------------------------------------------------------
 
   private resolveFire(p: SimPlayer, fi: FireIntent): void {
-    const def = WEAPONS[fi.weapon];
+    const def = tunedWeapon(fi.weapon, p.core.kits?.[fi.slot]);
     if (!def) return;
     switch (def.kind) {
       case 'hitscan':
@@ -1162,6 +1184,7 @@ export class GameSim implements IGameSim {
       victim.lastAttackerId = attacker.id;
       victim.lastAttackTick = this.tick;
       attacker.damage += dealt;
+      if (isGun(cause)) attacker.gunXp[cause] = (attacker.gunXp[cause] ?? 0) + dealt * GUN_XP_DAMAGE;
     }
     this.events.push({
       t: 'hit',
@@ -1249,6 +1272,7 @@ export class GameSim implements IGameSim {
       if (flags & KF.POOP) killer.poopKills++;
       if (cause === 'sledz' || cause === 'rybomiot' || cause === 'herring_rain') killer.fishKills++;
       if (cause === 'ogorek') killer.meleeKills++;
+      if (isGun(cause)) killer.gunXp[cause] = (killer.gunXp[cause] ?? 0) + GUN_XP_KILL + (head ? GUN_XP_HEAD : 0);
       if (killer.alive) {
         const max = killer.maxHp;
         if (killer.hp < max) {
@@ -2161,6 +2185,7 @@ export class GameSim implements IGameSim {
           fishKills: p.fishKills,
           meleeKills: p.meleeKills,
           damage: Math.round(p.damage),
+          guns: Object.fromEntries(Object.entries(p.gunXp).map(([w, xp]) => [w, Math.round(xp)])),
         };
       }
     }

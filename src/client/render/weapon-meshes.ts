@@ -834,6 +834,48 @@ const BUILDERS: Record<WeaponId, (k: Kit) => void> = {
   tecza,
 };
 
+// ---------------------------------------------------------------------------
+// Attachments you can see (shared/gunsmith.ts)
+// ---------------------------------------------------------------------------
+
+/** Cardboard tube pushed over the barrel: radius per gun. */
+const TUBE_R: Partial<Record<WeaponId, number>> = { miauk47: 0.036, klebkomiot: 0.078, psikacze: 0.026, laser: 0.042, kapciomiot: 0.07, psik: 0.028 };
+/** Where the bottle cap sight stands (centre of the ring). */
+const CAP_AT: Partial<Record<WeaponId, V3>> = { miauk47: [0, 0.166, -0.03], psik: [0, 0.238, -0.03] };
+const CAP_R = 0.027;
+
+/** Height of the sight line above the grip in weapon-local metres (after Kit.scale), null = no sight on this gun. */
+export function sightLine(id: WeaponId): number | null {
+  const p = CAP_AT[id];
+  return p ? p[1] * (id === 'miauk47' ? 0.8 : 1) : null;
+}
+
+function attach(k: Kit, id: WeaponId, mods: readonly string[]): void {
+  const long = mods.includes('recznik');
+  const r = TUBE_R[id];
+  if (r && (long || mods.includes('rolka'))) {
+    const len = long ? 0.3 : 0.15;
+    const [x, y, z] = k.muzzle;
+    const front = z - len + 0.045; // the barrel sticks a little into the tube
+    k.add(cyl(r, r, len, 14), 0xd8b88a, { p: [x, y, front + len / 2], skin: false });
+    // the glued seam of a real toilet roll, and what is left of the paper
+    for (let i = 0; i < (long ? 4 : 2); i++) k.add(torus(r + 0.0005, 0.0022, 4, 14), 0xb48f5e, { p: [x, y, front + 0.035 + i * 0.07], r: [0.35, 0, 0], o: 0, skin: false });
+    k.add(cyl(r + 0.004, r + 0.004, 0.03, 14), 0xfffaf0, { p: [x, y, front + len - 0.02], skin: false });
+    k.add(disc(r * 0.82, 12), 0x2a2233, { p: [x, y, front - 0.0012], r: [0, PI, 0], o: 0, skin: false });
+    k.muzzle = [x, y, front];
+  }
+  const cap = CAP_AT[id];
+  if (cap && mods.includes('kapsel')) {
+    k.add(torus(CAP_R, 0.0055, 6, 18), 0xe8413c, { p: cap, o: 0.004, skin: false });
+    k.add(box(0.014, 0.02, 0.018), 0x434a60, { p: [cap[0], cap[1] - CAP_R - 0.009, cap[2]], o: 0.004, skin: false });
+    // crimped edge
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * PI * 2;
+      k.add(box(0.006, 0.006, 0.012), 0xffd23f, { p: [cap[0] + Math.cos(a) * (CAP_R + 0.005), cap[1] + Math.sin(a) * (CAP_R + 0.005), cap[2]], r: [0, 0, a], o: 0, skin: false });
+    }
+  }
+}
+
 const templates = new Map<string, Template>();
 const hullCaches = new Map<string, Map<string, THREE.BufferGeometry | null>>();
 
@@ -842,6 +884,8 @@ export interface WeaponMeshOpts {
   outline?: number;
   /** Additive glow sprites (laser lens, rainbow cannon). Default true. */
   halos?: boolean;
+  /** Attachment ids (gunsmith.ts); the ones without a shape are ignored. */
+  mods?: readonly string[];
 }
 
 /**
@@ -851,12 +895,14 @@ export interface WeaponMeshOpts {
 export function createWeaponMesh(id: WeaponId, skin: SkinId, opts: WeaponMeshOpts = {}): THREE.Object3D {
   if (!KNOWN_SKINS.has(skin)) skin = 'default';
   const os = opts.outline ?? 1;
-  const key = `${id}|${skin}|${os}`;
+  const mods = (opts.mods ?? []).filter((m) => m === 'rolka' || m === 'recznik' || m === 'kapsel').join('.');
+  const key = `${id}|${skin}|${os}|${mods}`;
   let tpl = templates.get(key);
   if (!tpl) {
     const kit = new Kit();
     (BUILDERS[id] ?? BUILDERS.psik)(kit);
-    const hk = `${id}|${os}`;
+    if (mods) attach(kit, id, mods.split('.'));
+    const hk = `${id}|${os}|${mods}`;
     let hc = hullCaches.get(hk);
     if (!hc) {
       hc = new Map();

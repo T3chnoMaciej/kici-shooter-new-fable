@@ -4,6 +4,7 @@
  */
 import type { ClassId, Cosmetics, EmoteId, Lang } from '../shared/types';
 import { EMOTES } from '../shared/types';
+import { outfitGuns, seedGuns, type GunProfile } from '../shared/gunsmith';
 import { levelFromXp } from '../shared/progression';
 import type { Quality } from './contracts';
 
@@ -11,6 +12,12 @@ export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'walk' | 'fire' | 'alt' | 'reload' | 'ability'
   | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'lastWeapon' | 'emoteWheel' | 'emote67'
   | 'chat' | 'scoreboard' | 'camera' | 'cats' | 'pause';
+
+/** What a gamepad button may do: 'nextWeapon' stands in for the mouse wheel. '' = nothing. */
+export type PadAction = ActionId | 'nextWeapon' | '';
+
+/** Per button of the standard gamepad layout (gamepad.ts). Options (9) is always the pause. */
+export const DEFAULT_PAD: PadAction[] = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'emote67', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'camera', '', 'cats'];
 
 /** KeyboardEvent.code values, or 'Mouse0' / 'Mouse1' / 'Mouse2'. */
 export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
@@ -69,6 +76,13 @@ export interface Settings {
   chaos: number;
   viewBob: boolean;
   bindings: Record<ActionId, string[]>;
+  pad: PadAction[];
+  /** Thumbstick turning speed (1 = default). */
+  padSens: number;
+  padInvertY: boolean;
+  /** Aim assist for thumbsticks. */
+  padAssist: boolean;
+  padRumble: boolean;
 }
 
 export interface LocalRecord {
@@ -97,7 +111,7 @@ export interface ProfileStats {
   playS: number;
 }
 
-export interface Profile {
+export interface Profile extends GunProfile {
   profileId: string;
   name: string;
   xp: number;
@@ -160,6 +174,11 @@ export function defaultSettings(): Settings {
     chaos: 1,
     viewBob: true,
     bindings: structuredClone(DEFAULT_BINDINGS),
+    pad: [...DEFAULT_PAD],
+    padSens: 1,
+    padInvertY: false,
+    padAssist: true,
+    padRumble: true,
   };
 }
 
@@ -180,9 +199,13 @@ export function defaultProfile(): Profile {
     seenHowTo: false,
     xmas: { season: '', bombki: 0 },
     extras: [],
+    guns: {},
+    gear: {},
     lastOffline: { mapId: '', bots: 8, botLevel: 'dachowiec' },
   };
 }
+
+const isRecord = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function read<T>(key: string): Partial<T> | null {
   try {
@@ -207,6 +230,7 @@ export function loadSettings(): Settings {
   if (!s) return d;
   const out = { ...d, ...s } as Settings;
   out.bindings = { ...d.bindings, ...(s.bindings ?? {}) };
+  if (!Array.isArray(out.pad) || out.pad.length !== d.pad.length) out.pad = d.pad;
   return out;
 }
 
@@ -226,6 +250,11 @@ export function loadProfile(): Profile {
   out.cosmetics = { ...d.cosmetics, ...(p.cosmetics ?? {}) };
   out.lastOffline = { ...d.lastOffline, ...(p.lastOffline ?? {}) };
   if (!Array.isArray(out.extras)) out.extras = [];
+  if (!isRecord(out.gear)) out.gear = {};
+  if (!isRecord(p.guns)) {
+    out.guns = seedGuns(out.classKills);
+    outfitGuns(out);
+  }
   if (!Array.isArray(out.wheel) || out.wheel.length !== 8) out.wheel = [...EMOTES];
   return out;
 }

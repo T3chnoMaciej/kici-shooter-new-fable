@@ -1737,3 +1737,105 @@
   border-bottom: var(--ol);
   padding: 0.4em 1em;
 }
+
+/* ------------------------------------------------------------------ guns (cats screen) */
+.ksm-gun {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+.ksm-gun-head {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.ksm-gun-ico {
+  flex: none;
+  width: 5.6em;
+  height: 5.6em;
+}
+.ksm-gun-ico svg {
+  width: 100%;
+  height: 100%;
+}
+.ksm-gun-lvl {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+.ksm-gun-lvl b {
+  font: 800 1.7em/1 var(--font-display);
+}
+.ksm-gun-lvl small {
+  font: 400 1.2em/1.12 var(--font-book);
+  color: var(--ink-soft);
+}
+.ksm-gunstat .ksm-stat-bar {
+  position: relative;
+}
+.ksm-gunstat .ksm-stat-bar i {
+  background: var(--cardboard);
+}
+.ksm-gunstat.is-up .ksm-stat-bar i {
+  background: var(--green);
+}
+/* the factory gun ends here */
+.ksm-gunstat .ksm-stat-bar::after {
+  content: '';
+  position: absolute;
+  left: 40%;
+  top: 0;
+  bottom: 0;
+  border-left: calc(var(--u) * 0.18) dashed var(--ink);
+  opacity: 0.55;
+}
+.ksm-gunstat.is-up b {
+  color: #2f7d3f;
+}
+.ksm-gunmods {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0.3em 0.5em 0 0;
+}
+.ksm-gunmod {
+  align-items: flex-start;
+  text-align: left;
+  padding: 0.6em 0.9em 0.55em;
+}
+.ksm-gunmod-slot {
+  font: 800 0.8em/1 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+.ksm-gunmod-desc {
+  font: 400 1.15em/1.1 var(--font-book);
+}
+
+/* ------------------------------------------------------------------ gamepad settings */
+.ksm-padstate {
+  padding: 0.5em 0.9em;
+  margin-bottom: 0.4em;
+  font-size: 1.25em;
+  background: var(--paper-shade);
+  border: calc(var(--u) * 0.15) dashed var(--ink-soft);
+  border-radius: 0.8em;
+}
+.ksm-padstate.is-on {
+  background: #dff3e0;
+}
+.ksm-padbinds .ksm-bind {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr);
+}
+.ksm-padkey {
+  justify-self: start;
+  min-width: 2.2em;
+  padding: 0.3em 0.55em 0.2em;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 0.6em;
+  font: 800 1.1em/1 var(--font-display);
+  text-align: center;
+}

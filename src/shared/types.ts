@@ -213,6 +213,8 @@ export interface WeaponDef {
   moveMul: number;
   /** Scoped FOV in degrees when ALT is held (0 = no scope). */
   zoomFov: number;
+  /** Sights that only steady the hand: spread multiplier while zoomed (undefined = a real scope, SCOPED_SPREAD_MUL). */
+  zoomSpread?: number;
   /** Spin-up time in seconds before firing starts (minigun). 0 = none. */
   spinUpS: number;
   silent: boolean;
@@ -493,6 +495,8 @@ export interface PlayerCore {
   reserve: number[];
   /** Per slot weapon id ('' = empty slot). */
   weapons: (WeaponId | '')[];
+  /** Per slot kit code of the weapon (gunsmith.ts, '' = factory). Missing = all factory (servers older than kits). */
+  kits?: string[];
   /** Ticks left in the current reload (0 = not reloading). */
   reloadT: number;
   /** Ticks until the weapon may fire again. */
@@ -771,6 +775,8 @@ export interface JoinInfo {
   classId: ClassId;
   cosmetics: Cosmetics;
   level: number;
+  /** Gun levels + attachments: kit code per gun (gunsmith.ts). */
+  kits?: Partial<Record<WeaponId, string>>;
 }
 
 export interface LeaderboardEntry {
@@ -804,6 +810,8 @@ export interface MatchResult {
     fishKills: number;
     meleeKills: number;
     damage: number;
+    /** XP earned per gun (gunsmith.ts). */
+    guns?: Partial<Record<WeaponId, number>>;
   } | null;
   durationS: number;
 }
@@ -820,6 +828,7 @@ export type ClientMsg =
   | { t: 'vote'; idx: number }
   | { t: 'class'; classId: ClassId }
   | { t: 'cosmetics'; cosmetics: Cosmetics }
+  | { t: 'kits'; kits: Partial<Record<WeaponId, string>> }
   | { t: 'ping'; c: number; /** Optional: round trip time (ms) the client measured from the previous pong. */ rtt?: number };
 
 export type ServerMsg =

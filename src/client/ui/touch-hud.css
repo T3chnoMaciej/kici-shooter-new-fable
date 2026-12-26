@@ -338,3 +338,46 @@ html.is-touch .kh-ab-name {
 html.is-touch .kh-star {
   z-index: 3;
 }
+/* a finger needs a real button in the corner of the result page and the vote */
+html.is-touch .kh-endbar {
+  left: var(--el);
+  right: var(--er);
+  bottom: max(var(--sab), 6px);
+}
+html.is-touch .kh-endbar .kh-btn {
+  position: relative;
+  min-height: 38px;
+  padding: 4px 13px 6px;
+  font-size: 14px;
+}
+html.is-touch .kh-endbar .kh-btn::after {
+  content: '';
+  position: absolute;
+  inset: -10px -12px;
+}
+html.is-touch .kh-pause .kh-btn {
+  min-height: 42px;
+}
+/* a gamepad is in the paws: the thumb buttons go away until a finger touches the screen, button names appear */
+html.is-touch.is-pad .kt {
+  display: none;
+}
+html.is-touch.is-pad .kh :is(.kh-ab-key, .kh-slot-key) {
+  display: inline-block;
+}
+/* the exit and pause buttons stand left and right of it, and the moral was on the page before */
+html.is-touch .kh-vote-sum {
+  max-width: calc(100% - var(--el) - var(--er) - 260px);
+}
+html.is-touch .kh-vote-moral {
+  display: none;
+}
+/* above the exit and pause buttons, and never wider than the phone */
+html.is-touch .kh-lvlup {
+  bottom: calc(max(var(--sab), 6px) + 46px);
+}
+html.is-touch .kh-lvlup-unlocks {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px;
+}

@@ -4,12 +4,14 @@
  */
 import type { WorldView, XmasResult } from '../../contracts';
 import type { L10n, MapDef, MatchResult } from '../../../shared/types';
-import { CLASSES } from '../../../shared/defs';
+import { CLASSES, WEAPONS } from '../../../shared/defs';
+import type { GunGain } from '../../../shared/gunsmith';
 import { MAPS, MAP_IDS } from '../../../shared/maps/index';
 import { MAX_LEVEL, levelFromXp, rankForLevel, unlocksAtLevel } from '../../../shared/progression';
 import { DISHES, type Dish } from '../../../shared/xmas';
 import { WIN_LINES, pick } from '../../../shared/texts';
 import { registerStrings, t, tr } from '../../i18n';
+import { padActive } from '../../pad-labels';
 import { isTouch } from '../../platform';
 import { add, anim, button, classInk, fmtTime, h, hex, ico, type HudCtx } from './dom';
 import { GARLAND, ICON_BOMBKA, ICON_CLOCK, ICON_PAW, catFace, medal, skyDoodle } from './icons';
@@ -33,6 +35,8 @@ export interface XpInfo {
   levelBefore: number;
   levelAfter: number;
   xmas?: XmasResult;
+  /** Guns that earned XP, best first. */
+  guns?: GunGain[];
 }
 
 export interface ResultScreen {
@@ -312,23 +316,34 @@ export function createResult(ctx: HudCtx, isTyping: () => boolean): ResultScreen
     lvlFill.style.setProperty('--fill', String(level >= MAX_LEVEL || lv.need <= 0 ? 1 : Math.min(1, lv.into / lv.need)));
 
     const up = xp.levelAfter > xp.levelBefore;
-    lvlupH.textContent = t('hud.res.levelup');
-    lvlupRank.textContent = t('hud.res.level', level) + '  \u00b7  ' + tr(rank.name);
+    const guns = (xp.guns ?? []).filter((g) => g.after > g.before);
+    lvlupH.textContent = t(up ? 'hud.res.levelup' : 'hud.res.gunup');
+    const g0 = guns[0];
+    lvlupRank.textContent = up || !g0 ? t('hud.res.level', level) + '  \u00b7  ' + tr(rank.name) : t('hud.res.gun', tr(WEAPONS[g0.weapon].name), g0.after);
     unlocks.textContent = '';
+    const card = (kind: string, name: string): void => {
+      if (unlocks.childElementCount < MAX_UNLOCKS) unlocks.appendChild(add(h('div', 'kh-unlock'), h('span', '', kind), h('b', '', name)));
+    };
+    // attachments first: they change how the next match plays
+    for (const g of guns) {
+      const label = t('hud.res.gun', tr(WEAPONS[g.weapon].name), g.after);
+      if (g.mods.length) for (const m of g.mods) card(label, tr(m.name));
+      else if (up || g !== g0) card(label, t('hud.res.gun.steady'));
+    }
     if (up) {
-      let n = 0;
+      let n = unlocks.childElementCount;
       for (let l = xp.levelBefore + 1; l <= xp.levelAfter && n < MAX_UNLOCKS; l++) {
         for (const u of unlocksAtLevel(l)) {
           if (n >= MAX_UNLOCKS) break;
           n++;
-          const card = h('div', 'kh-unlock');
-          add(card, h('span', '', t('hud.res.unlock') + ' ' + t('hud.res.kind.' + u.kind)), h('b', '', tr(u.name)));
-          unlocks.appendChild(card);
+          card(t('hud.res.unlock') + ' ' + t('hud.res.kind.' + u.kind), tr(u.name));
         }
       }
     }
     if (xp.xmas) renderXmas(xp.xmas);
-    voteSum.textContent = tr(map.moral) + '   ' + t('hud.res.sum', xp.total, level) + (xp.xmas ? '  \u00b7  ' + t('hud.xmas.sum', xp.xmas.bombki) : '');
+    const sum = t('hud.res.sum', xp.total, level) + (xp.guns?.[0] ? '  \u00b7  ' + t('hud.res.gun.xp', tr(WEAPONS[xp.guns[0].weapon].name), xp.guns[0].after) : '') + (xp.xmas ? '  \u00b7  ' + t('hud.xmas.sum', xp.xmas.bombki) : '');
+    voteSum.textContent = '';
+    add(voteSum, h('span', 'kh-vote-moral', tr(map.moral) + '   '), h('span', '', sum));
   }
 
   function relabel(): void {
@@ -351,7 +366,7 @@ export function createResult(ctx: HudCtx, isTyping: () => boolean): ResultScreen
     for (let i = stage + 1; i <= st; i++) {
       el.classList.add('s' + i);
       if (i === 2) ctx.audio.play('ui_page');
-      if (i === 4 && data && data.xp.levelAfter > data.xp.levelBefore) {
+      if (i === 4 && data && (data.xp.levelAfter > data.xp.levelBefore || data.xp.guns?.some((g) => g.after > g.before))) {
         lvlup.classList.remove('kh-off');
         ctx.audio.play('ui_levelup');
         if (unlocks.childElementCount) ctx.audio.play('ui_unlock', { volume: 0.8 });
@@ -433,7 +448,7 @@ export function createResult(ctx: HudCtx, isTyping: () => boolean): ResultScreen
     if (m.nextMap !== lastNext) {
       if (m.nextMap !== '' && lastNext === '') ctx.audio.play('ui_page');
       lastNext = m.nextMap;
-      voteFoot.textContent = m.nextMap ? t('hud.vote.done') : t(isTouch ? 'hud.vote.hint.touch' : 'hud.vote.hint');
+      voteFoot.textContent = m.nextMap ? t('hud.vote.done') : t(padActive() ? 'hud.vote.hint.pad' : isTouch ? 'hud.vote.hint.touch' : 'hud.vote.hint');
     }
     const sec = Math.max(0, Math.ceil(m.timeLeft));
     if (sec !== lastVoteSec) {

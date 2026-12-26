@@ -11,6 +11,7 @@ import type { IRoomCore, RoomHooks } from './api';
 import { BotManager } from './bots';
 import { MAX_PLAYERS, SNAPSHOT_EVERY, TICK_RATE } from './constants';
 import { MAP_IDS, getMap } from './maps';
+import { sanitizeKits } from './gunsmith';
 import { hash32 } from './math';
 import { sanitizeName } from './protocol';
 import { GameSim } from './sim';
@@ -125,6 +126,7 @@ export class RoomCore implements IRoomCore {
         classId: join.classId,
         cosmetics: { hat: join.cosmetics.hat, skin: join.cosmetics.skin, title: join.cosmetics.title },
         level: join.level,
+        kits: sanitizeKits(join.kits),
       },
       playerId: -1,
       queue: [],
@@ -185,6 +187,10 @@ export class RoomCore implements IRoomCore {
           c.join.cosmetics = { hat: msg.cosmetics.hat, skin: msg.cosmetics.skin, title: msg.cosmetics.title };
           sim.setCosmetics(c.playerId, c.join.cosmetics);
         }
+        break;
+      case 'kits':
+        c.join.kits = sanitizeKits(msg.kits);
+        sim.setKits(c.playerId, c.join.kits);
         break;
       case 'ping':
         if (typeof msg.rtt === 'number' && Number.isFinite(msg.rtt)) {
@@ -290,7 +296,7 @@ export class RoomCore implements IRoomCore {
 
   private addHuman(c: RoomClient): number {
     const j = c.join;
-    return this.sim.addPlayer({ name: j.name, classId: j.classId, cosmetics: j.cosmetics, bot: false, level: j.level });
+    return this.sim.addPlayer({ name: j.name, classId: j.classId, cosmetics: j.cosmetics, bot: false, level: j.level, kits: j.kits });
   }
 
   /** Keeps the total player count at opts.fillBots: bots = max(0, fillBots - humans). */

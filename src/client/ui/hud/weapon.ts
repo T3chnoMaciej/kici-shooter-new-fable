@@ -2,8 +2,11 @@
 import type { LocalView } from '../../contracts';
 import { NUM_SLOTS, SLOT, type AbilityId, type ClassId, type WeaponId } from '../../../shared/types';
 import { CLASSES, WEAPONS } from '../../../shared/defs';
+import { MAX_GUN_LEVEL, isGun } from '../../../shared/gunsmith';
+import { weaponInSlot } from '../../../shared/weapon-step';
 import { TICK_RATE } from '../../../shared/constants';
 import { t, tr } from '../../i18n';
+import { padActive, padHint } from '../../pad-labels';
 import { isTouch } from '../../platform';
 import { add, anim, bindLabel, h, ico, keyLabel, type HudCtx } from './dom';
 import { ABILITY_ICONS, WEAPON_ICONS } from './icons';
@@ -40,6 +43,9 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
   // --- gun card ----------------------------------------------------------
   const gun = h('div', 'kh-gun');
   const gunName = h('div', 'kh-gun-name');
+  const gunTxt = h('span');
+  const gunLvl = h('b', 'kh-gun-lvl kh-off');
+  add(gunName, gunLvl, gunTxt);
   const gunIco = ico('', 'kh-gun-ico');
   const ammo = h('div', 'kh-ammo');
   const clip = h('span', 'kh-clip', '0');
@@ -79,6 +85,7 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
   // --- state -----------------------------------------------------------
   let lastWeapon: WeaponId | '' | '?' = '?';
   let lastSlot = -1;
+  let lastKit = '';
   let lastClip = '';
   let lastRes = '';
   let lastAmmoCls = '';
@@ -142,11 +149,16 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
     // ----- weapon card -----
     const slot = core.switchTo >= 0 && core.switchTo < NUM_SLOTS ? core.switchTo : core.weapon;
     const wid = (core.weapons[slot] ?? '') as WeaponId | '';
-    if (wid !== lastWeapon || slot !== lastSlot) {
+    const kit = core.kits?.[slot] ?? '';
+    if (wid !== lastWeapon || slot !== lastSlot || kit !== lastKit) {
       const changedSlot = slot !== lastSlot;
       lastWeapon = wid;
       lastSlot = slot;
-      gunName.textContent = wid ? tr(WEAPONS[wid].name) : '';
+      lastKit = kit;
+      gunTxt.textContent = wid ? tr(WEAPONS[wid].name) : '';
+      const lvl = parseInt(kit, 10) || 1;
+      gunLvl.classList.toggle('kh-off', !isGun(wid));
+      gunLvl.textContent = lvl >= MAX_GUN_LEVEL ? t('hud.gun.max') : t('hud.gun.level', lvl);
       gunIco.innerHTML = wid ? WEAPON_ICONS[wid] : '';
       ringIco.innerHTML = wid ? WEAPON_ICONS[wid] : '';
       for (let i = 0; i < slots.length; i++) slots[i].box.classList.toggle('is-cur', i === slot);
@@ -163,7 +175,7 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
       strip.classList.toggle('is-open', open);
     }
 
-    const def = wid ? WEAPONS[wid] : null;
+    const def = weaponInSlot(core, slot) ?? null;
     const am = core.ammo[slot] ?? 0;
     const rs = core.reserve[slot] ?? 0;
     let clipTxt = '';
@@ -208,10 +220,11 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
         sl.icon.innerHTML = w ? WEAPON_ICONS[w as WeaponId] : '';
         sl.cnt = -1;
       }
-      const code = s.bindings[SLOT_ACTIONS[i]]?.[0] ?? '';
+      const pad = padActive() ? padHint(s, SLOT_ACTIONS[i]) || ' ' : '';
+      const code = pad || (s.bindings[SLOT_ACTIONS[i]]?.[0] ?? '');
       if (code !== sl.keyTxt) {
         sl.keyTxt = code;
-        sl.key.textContent = keyLabel(code);
+        sl.key.textContent = pad || keyLabel(code);
       }
       if (!w) continue;
       const a = core.ammo[i] ?? 0;
@@ -245,14 +258,15 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
         ringFill.setAttribute('stroke-dashoffset', (RING_C * (1 - p / 48)).toFixed(1));
       }
     }
-    const reloadKey = s.bindings.reload?.[0] ?? '';
+    const padReload = padHint(s, 'reload');
+    const reloadKey = padReload || (s.bindings.reload?.[0] ?? '');
     if (reloadKey !== lastReloadKey) {
       lastReloadKey = reloadKey;
       lastPrompt = '?';
     }
     if (!local.alive || reloading || !usesClip || !def || core.switchTo >= 0) setPrompt('', '', false);
     else if (am <= 0 && rs <= 0) setPrompt('empty', t('hud.noammo'), false);
-    else if (am <= Math.ceil(def.clip * 0.25) && rs > 0) setPrompt(am <= 0 ? 'reload0' : 'reload', isTouch ? t('hud.reload.touch') : t('hud.reload', keyLabel(reloadKey)), am <= 0);
+    else if (am <= Math.ceil(def.clip * 0.25) && rs > 0) setPrompt(am <= 0 ? 'reload0' : 'reload', padReload ? t('hud.reload', padReload) : isTouch ? t('hud.reload.touch') : t('hud.reload', keyLabel(reloadKey)), am <= 0);
     else setPrompt('', '', false);
     const showPrompt = local.alive && (reloading || lastPrompt !== '');
     if (showPrompt !== promptOn) {
@@ -274,10 +288,11 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
       lastClass = core.classId;
       prevCd = core.abilityCd; // class changed: no "ready" fanfare for the fresh cooldown state
     }
-    const abKeyCode = s.bindings.ability?.[0] ?? '';
+    const padAb = padHint(s, 'ability');
+    const abKeyCode = padAb || (s.bindings.ability?.[0] ?? '');
     if (abKeyCode !== lastAbKey) {
       lastAbKey = abKeyCode;
-      abKey.textContent = bindLabel(s, 'ability');
+      abKey.textContent = padAb || bindLabel(s, 'ability');
     }
     const cd = core.abilityCd;
     const active = core.abilityT > 0;

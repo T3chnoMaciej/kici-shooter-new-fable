@@ -63,6 +63,7 @@ predict the local player with the shared `stepPlayer()`, interpolate everyone el
 | `src/shared/constants.ts` | tick rate, physics, match and scoring constants |
 | `src/shared/defs.ts` | WEAPONS, CLASSES, PICKUP_INFO (balance data) |
 | `src/shared/progression.ts` | XP, ranks, unlocks |
+| `src/shared/gunsmith.ts` | gun levels + attachments: kit codes, `tunedWeapon(id, code)`. Code that simulates or shows a weapon a player holds uses `weaponInSlot(core, slot)`, not `WEAPONS[id]` |
 | `src/shared/api.ts` | interfaces of shared modules: CollisionWorld, NavGraph, IGameSim, IBotManager, IRoomCore |
 | `src/client/contracts.ts` | interfaces of client modules: IGameClient, ICatModel, IViewModel, IMapScene, IEffects, IEntityRenderer, IAudio, IMenus, IHud |
 | `src/client/store.ts` | Profile + Settings persistence, default key bindings |

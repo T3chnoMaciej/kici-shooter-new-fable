@@ -5,6 +5,7 @@ import { ABILITIES, CLASSES, WEAPONS } from '../../../shared/defs';
 import { RESPAWN_SECONDS } from '../../../shared/constants';
 import { LOADING_TIPS, deathLine, pick } from '../../../shared/texts';
 import { registerStrings, t, tr } from '../../i18n';
+import { padHint } from '../../pad-labels';
 import { isTouch } from '../../platform';
 import { add, bindLabel, button, classInk, classOf, fmtTime, h, ico, nameOf, type HudCtx } from './dom';
 import { catFace, causeIcon, ICON_CLOCK } from './icons';
@@ -236,7 +237,8 @@ export function createScoreboard(ctx: HudCtx): Scoreboard {
 
 export interface PausePanel {
   el: HTMLElement;
-  set(open: boolean, online: boolean): void;
+  /** `ceremony` = opened over the result page or the map vote. */
+  set(open: boolean, online: boolean, ceremony?: boolean): void;
   relabel(): void;
 }
 
@@ -255,12 +257,13 @@ export function createPause(ctx: HudCtx): PausePanel {
   add(card, sticker, ico(catFace(CLASSES.babel.colors), 'kh-pause-cat'), title, joke, bResume, bCats, bSet, bQuit);
   el.appendChild(card);
   let isOnline = false;
+  let isCeremony = false;
 
   function relabel(): void {
     sticker.textContent = t('hud.pause.sticker');
     title.textContent = t('hud.pause.title');
-    joke.textContent = t(isOnline ? 'hud.pause.online' : 'hud.pause.offline');
-    bResume.textContent = t('hud.pause.resume');
+    joke.textContent = t(isCeremony ? 'hud.pause.ceremony' : isOnline ? 'hud.pause.online' : 'hud.pause.offline');
+    bResume.textContent = t(isCeremony ? 'hud.pause.resume.ceremony' : 'hud.pause.resume');
     bCats.textContent = t('hud.pause.cats');
     bSet.textContent = t('hud.pause.settings');
     bQuit.textContent = t('hud.pause.quit');
@@ -269,15 +272,34 @@ export function createPause(ctx: HudCtx): PausePanel {
 
   return {
     el,
-    set(open: boolean, online: boolean): void {
-      if (online !== isOnline) {
+    set(open: boolean, online: boolean, ceremony = false): void {
+      if (online !== isOnline || ceremony !== isCeremony) {
         isOnline = online;
+        isCeremony = ceremony;
         relabel();
       }
       el.classList.toggle('kh-off', !open);
     },
     relabel,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Corner buttons of the result page and the map vote: there is always a way out
+// ---------------------------------------------------------------------------
+
+export function createEndBar(ctx: HudCtx): { el: HTMLElement; relabel(): void } {
+  const el = h('div', 'kh-endbar');
+  el.setAttribute('data-ui', '');
+  const bQuit = button(ctx.audio, 'kh-btn-quit', () => ctx.deps.quitToMenu(), 'ui_back');
+  const bMenu = button(ctx.audio, 'kh-btn-blue', () => ctx.deps.pause());
+  add(el, bQuit, bMenu);
+  const relabel = (): void => {
+    bQuit.textContent = t('hud.endbar.quit');
+    bMenu.textContent = t('hud.endbar.menu');
+  };
+  relabel();
+  return { el, relabel };
 }
 
 // ---------------------------------------------------------------------------
@@ -407,10 +429,11 @@ export function createDeath(ctx: HudCtx): DeathScreen {
       lastRing = p;
       ringFill.setAttribute('stroke-dashoffset', (RING_C * (1 - p / 40)).toFixed(1));
     }
-    const key = ctx.settings.bindings.cats?.[0] ?? '';
+    const pad = padHint(ctx.settings, 'cats');
+    const key = pad || (ctx.settings.bindings.cats?.[0] ?? '');
     if (key !== lastCatsKey) {
       lastCatsKey = key;
-      cats.textContent = isTouch ? t('hud.death.cats.touch') : t('hud.death.cats', bindLabel(ctx.settings, 'cats'));
+      cats.textContent = pad ? t('hud.death.cats', pad) : isTouch ? t('hud.death.cats.touch') : t('hud.death.cats', bindLabel(ctx.settings, 'cats'));
     }
     if (!selfKill) {
       const k = view.players.get(cur.by);

@@ -40,6 +40,7 @@ import type {
   Vec3,
   WeaponId,
 } from '../shared/types';
+import type { GunGain, Kits } from '../shared/gunsmith';
 import type { Dish, XmasGain } from '../shared/xmas';
 import type { Profile, Settings } from './store';
 
@@ -147,6 +148,8 @@ export interface IGameClient {
   vote(idx: number): void;
   setClass(classId: ClassId): void;
   setCosmetics(c: Cosmetics): void;
+  /** Gun levels / attachments changed (gunsmith.ts): used from the next respawn. */
+  setKits(kits: Kits): void;
   /** Fired when the room rotates to another map (view.map already replaced). The game must rebuild the scene. */
   onMapChange: ((map: MapDef) => void) | null;
   onResult: ((r: MatchResult) => void) | null;
@@ -244,6 +247,8 @@ export interface ViewModelInput {
   dance67: boolean;
   /** Ammo in clip (some models show it, e.g. slippers in the barrels). */
   ammo: number;
+  /** Kit code of the weapon (attachments are drawn on it). */
+  kit: string;
 }
 
 /** First-person weapon + paws rendered in its own scene on top of the world. */
@@ -417,6 +422,12 @@ export interface IMenus {
   openCats(onClose: (changed: boolean) => void): void;
   /** Shows an error toast / dialog. */
   showError(msg: string): void;
+  /** Friendly toast, also during a match. */
+  notify(msg: string): void;
+  /** Closes the settings / cats overlay as if the player had pressed "done" (no-op when none is open). */
+  closeOverlay(): void;
+  /** One step back, like Escape (gamepad circle). */
+  back(): void;
   readonly visible: boolean;
 }
 
@@ -435,6 +446,8 @@ export interface HudDeps {
   openSettings(): void;
   openCats(): void;
   quitToMenu(): void;
+  /** Opens the pause card (result page + map vote, where a phone has no pause button). */
+  pause(): void;
   /** Emote picked from the emote wheel. */
   emote(id: EmoteId): void;
 }
@@ -468,11 +481,14 @@ export interface IHud {
   /** Feed every game event through the HUD (kill feed, hit markers, announcements, chat, meme popups...). */
   onEvent(ev: GameEvent, view: WorldView): void;
   /** Match result arrived: show podium text, XP breakdown, level ups, unlocks, the moral, then the map vote. */
-  showResult(r: MatchResult, xp: { total: number; lines: { label: { pl: string; en: string }; xp: number }[]; levelBefore: number; levelAfter: number; xmas?: XmasResult }, map: MapDef): void;
+  showResult(r: MatchResult, xp: { total: number; lines: { label: { pl: string; en: string }; xp: number }[]; levelBefore: number; levelAfter: number; xmas?: XmasResult; guns?: GunGain[] }, map: MapDef): void;
   /** Open / close widgets driven by input.ts. */
   setScoreboard(open: boolean): void;
   openChat(): void;
+  closeChat(): void;
   setEmoteWheel(open: boolean): void;
+  /** Gamepad: points at a wheel slot with a stick (-1..1, y down). */
+  aimEmoteWheel(x: number, y: number): void;
   setPaused(paused: boolean): void;
   /** True while a text field has focus or a modal is open (game input must be ignored). */
   readonly capturesInput: boolean;

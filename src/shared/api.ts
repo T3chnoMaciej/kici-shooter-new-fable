@@ -17,6 +17,7 @@
  *   maps/index.ts   MAPS: Record<string, MapDef>, MAP_IDS: string[], getMap(id): MapDef
  *   texts.ts        narrator lines, bot names, bot chat, kill feed phrases (see docs/ARCHITECTURE.md)
  */
+import type { Kits } from './gunsmith';
 import type {
   BotLevel,
   ClassId,
@@ -130,6 +131,8 @@ export interface AddPlayerInfo {
   cosmetics: Cosmetics;
   bot: boolean;
   level: number;
+  /** Tuned guns (gunsmith.ts), already sanitised. */
+  kits?: Kits;
 }
 
 /** Read-only view of a simulated player, exposed for bots / room / tests. */
@@ -161,6 +164,8 @@ export interface IGameSim {
   /** Class change takes effect on next respawn (immediately if dead / warmup). */
   setClass(id: number, classId: ClassId): void;
   setCosmetics(id: number, cosmetics: Cosmetics): void;
+  /** New gun levels / attachments (sanitised): from the next respawn, at once for a cat still on the starting line. */
+  setKits(id: number, kits: Kits): void;
   setPing(id: number, ms: number): void;
   /** Sets the command the player will use on the next step(). If none is set for a tick the previous one is repeated (with edge-triggered fields cleared). */
   setInput(id: number, cmd: InputCmd): void;

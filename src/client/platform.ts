@@ -6,12 +6,17 @@ import { PUBLIC_SERVER_URL } from './net/auth';
 
 const query = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
 
-/** Finger-first device. ?touch=1 / ?touch=0 forces it (tests, odd hybrids). */
-export const isTouch: boolean = query.has('touch') ? query.get('touch') !== '0' : typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-
 export const isIos: boolean = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 export const isAndroid: boolean = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+
+/**
+ * Finger-first device. ?touch=1 / ?touch=0 forces it (tests, odd hybrids). A phone stays a phone with a gamepad:
+ * the DualSense touchpad counts as a mouse there, which may flip the media query.
+ */
+export const isTouch: boolean = query.has('touch')
+  ? query.get('touch') !== '0'
+  : (typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches) || ((isIos || isAndroid) && navigator.maxTouchPoints > 1);
 
 /** Started from the home screen (no browser chrome). */
 export const isStandalone: boolean =

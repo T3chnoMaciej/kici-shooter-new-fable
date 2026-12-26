@@ -21,7 +21,7 @@ import { createKillFeed } from './hud/killfeed';
 import { announceText, createAnnounce } from './hud/announce';
 import { createMatchInfo } from './hud/matchinfo';
 import { createNameTags } from './hud/nametags';
-import { createDeath, createPause, createScoreboard } from './hud/panels';
+import { createDeath, createEndBar, createPause, createScoreboard } from './hud/panels';
 import { createChat, createEmoteWheel } from './hud/chat';
 import { createResult, type XpInfo } from './hud/result';
 
@@ -48,6 +48,7 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
   const tags = createNameTags(ctx);
   const sb = createScoreboard(ctx);
   const pause = createPause(ctx);
+  const endBar = createEndBar(ctx);
   const death = createDeath(ctx);
   const chat = createChat(ctx);
   const wheel = createEmoteWheel(ctx);
@@ -71,6 +72,7 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
     wheel.el,
     result.el,
     result.voteEl,
+    endBar.el,
     chat.el,
     sb.el,
     pause.el,
@@ -90,6 +92,7 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
     info.relabel();
     sb.relabel();
     pause.relabel();
+    endBar.relabel();
     death.relabel();
     chat.relabel();
     wheel.relabel();
@@ -111,6 +114,7 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
       lastPhase = phase;
       el.dataset.phase = phase;
       el.classList.toggle('is-xmas', xmasActive());
+      if (paused) setPaused(true); // the card reads differently over the result page
     }
     const playing = phase === 'live' || phase === 'warmup';
     const dead = playing && !!local && !local.alive;
@@ -175,7 +179,8 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
 
   function setPaused(p: boolean): void {
     paused = p;
-    pause.set(p, !!lastView && lastView.online);
+    const ph = lastView?.match.phase;
+    pause.set(p, !!lastView && lastView.online, ph === 'end' || ph === 'vote');
     if (p) chat.close();
   }
 
@@ -218,8 +223,14 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
     openChat(): void {
       if (visible && !paused) chat.open();
     },
+    closeChat(): void {
+      chat.close();
+    },
     setEmoteWheel(open: boolean): void {
       wheel.set(open && visible && !paused, !paused);
+    },
+    aimEmoteWheel(x: number, y: number): void {
+      wheel.aim(x, y);
     },
     setPaused,
     get capturesInput(): boolean {

@@ -3,6 +3,7 @@
  * The account server simply stores the last copy it was sent, so every device first reads that copy and
  * adds only what the kitty earned HERE since the last common version. Nobody's XP gets lost.
  */
+import { GUN_IDS, gunLevel, outfitGuns, seedGuns, unlockGun } from '../../shared/gunsmith';
 import { claimedXp, serveDishes } from '../../shared/xmas';
 import type { Profile } from '../store';
 
@@ -49,6 +50,25 @@ function joinEvent(out: Profile, mine: Profile, theirs: Partial<Profile>, base?:
   out.extras = [...new Set([...mine.extras, ...(Array.isArray(theirs.extras) ? theirs.extras : [])])];
 }
 
+/** Gun XP of a copy; one saved before guns had levels is worth what its frags are worth. */
+const gunsIn = (p: Partial<Profile>): Profile['guns'] => p.guns ?? seedGuns(p.classKills);
+
+/** Gun XP adds up; attachments are merged gun by gun, because every level-up puts one on. */
+function joinGuns(out: Profile, mine: Profile, theirs: Partial<Profile>, base: Profile): void {
+  // an app older than gun levels saved the account without them: what both sides knew before still holds
+  const other = theirs.guns ?? base.guns ?? gunsIn(theirs);
+  out.guns = addUp(mine.guns, gunsIn(base), other);
+  out.gear = { ...mine.gear };
+  for (const id of GUN_IDS) {
+    // no gear in the base: the other device chose attachments before this one knew them
+    const g = theirs.gear?.[id];
+    if (g && (!base.gear || same(mine.gear[id], base.gear[id]))) out.gear[id] = g;
+    // a level that only the sum has reached
+    const from = Math.max(gunLevel(num(mine.guns[id])).level, gunLevel(num(other[id])).level);
+    unlockGun(out, id, from, gunLevel(num(out.guns[id])).level);
+  }
+}
+
 /** Three-way merge: numbers add up, everything else is taken from the side that changed it (this device wins a tie). */
 export function mergeProfile(mine: Profile, base: Profile, theirs: Partial<Profile>): Profile {
   const out = { ...mine } as Record<string, unknown>;
@@ -60,6 +80,7 @@ export function mergeProfile(mine: Profile, base: Profile, theirs: Partial<Profi
   // the same XP dish eaten on both devices is still one dish
   for (const k of mine.extras) if (theirs.extras?.includes(k) && !base.extras?.includes(k)) p.xp -= claimedXp(k);
   p.classKills = addUp(mine.classKills, base.classKills, theirs.classKills ?? {});
+  joinGuns(p, mine, theirs, base);
   return p;
 }
 
@@ -96,16 +117,17 @@ export function createProfileSync(d: SyncDeps): () => Promise<void> {
       else {
         const ev = { ...mine };
         joinEvent(ev, mine, theirs);
-        if (theirs.xp >= mine.xp) Object.assign(mine, theirs, { stats: { ...mine.stats, ...(theirs.stats ?? {}) }, cosmetics: { ...mine.cosmetics, ...(theirs.cosmetics ?? {}) } });
+        if (theirs.xp >= mine.xp) Object.assign(mine, theirs, { stats: { ...mine.stats, ...(theirs.stats ?? {}) }, cosmetics: { ...mine.cosmetics, ...(theirs.cosmetics ?? {}) }, guns: gunsIn(theirs) });
         mine.xmas = ev.xmas;
         mine.extras = ev.extras;
       }
     }
+    if (theirs && !theirs.gear && !mem.base?.gear) outfitGuns(mine); // the account predates gun levels: put on what its frags unlocked
     serveDishes(mine); // bombki from two devices may add up to another dish
     mine.name = r.name; // the account owns the nick
     if (JSON.stringify(mine) !== before) d.changed();
     const copy = structuredClone(mine);
-    if (theirs && same(copy, { ...copy, xmas: null, extras: null, ...theirs })) {
+    if (theirs && same(copy, { ...copy, xmas: null, extras: null, guns: null, ...theirs })) {
       store({ account: r.name, base: copy, sent: null });
       return;
     }
