@@ -80,7 +80,7 @@ function boot(): void {
   let inMenu = true;
   input.onGesture = () => {
     if (audioUnlocked) {
-      if (isTouch) audio.unlock(); // iOS suspends audio on calls / app switches: any tap brings it back
+      audio.unlock(); // iOS suspends audio on calls / app switches, and a gamepad button may not count: any tap brings it back
       return;
     }
     audioUnlocked = true;
@@ -116,6 +116,7 @@ function boot(): void {
     const ready = new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
         game.start(client);
+        client.setKits(kitsOf(profile)); // the account may have answered after the lobby said hello
         resolve();
       });
     });
@@ -147,6 +148,7 @@ function boot(): void {
     profile: () => profile,
     changed: () => {
       saveProfile(profile);
+      game?.client?.setKits(kitsOf(profile)); // gun levels from another device
       window.dispatchEvent(new Event('kici-profile'));
     },
   });
@@ -221,6 +223,9 @@ function boot(): void {
     input,
     settings: () => settings,
     ui: () => !game.running || menus.visible || game.paused || game.ceremony,
+    chat: () => hud.capturesInput,
+    closeChat: () => hud.closeChat(),
+    takeOver: () => touch?.release(),
     alive: () => !!game.client?.view.local?.alive,
     // out of a menu page, out of the pause; over the result page and the vote it opens the pause card
     back: () => {

@@ -1854,6 +1854,16 @@
 .kh:is([data-phase='end'], [data-phase='vote']) .kh-endbar {
   display: flex;
 }
+/* thumbs that were still fighting when the time ran out must not hit "quit": the buttons come a moment later */
+.kh[data-phase='end'] .kh-endbar {
+  animation: kh-late 0.3s 1.4s backwards;
+}
+@keyframes kh-late {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 .kh-endbar .kh-btn {
   font-size: calc(var(--u) * 17);
   padding: calc(var(--u) * 6) calc(var(--u) * 14) calc(var(--u) * 8);

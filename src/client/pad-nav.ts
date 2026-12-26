@@ -59,7 +59,8 @@ export class PadNav {
     this.dir = '';
   }
 
-  update(st: PadState, hit: (i: number) => boolean, dt: number): void {
+  /** Looks at what is on top now. True while a page that just replaced the fight ignores buttons. */
+  settle(dt: number): boolean {
     const root = this.scope();
     const page = (root as HTMLElement | null)?.dataset.phase ?? '';
     if (root !== this.root || page !== this.page) {
@@ -67,12 +68,18 @@ export class PadNav {
       this.last = null;
       this.root = root;
       this.page = page;
-      // the last frag of the match often comes in the middle of a jump: that thumb must not press anything here
       this.quiet = page ? QUIET_S : 0;
     }
     if (this.quiet > 0) this.quiet -= dt;
+    return this.quiet > 0;
+  }
+
+  /** Call after settle(). */
+  update(st: PadState, hit: (i: number) => boolean, dt: number): void {
+    const root = this.root;
     if (!root) return;
     const els = this.candidates(root);
+    this.scroll(root, st.ry * SCROLL_PX * dt, Math.abs(st.ry) > 0.25);
     if (!els.length) {
       this.mark(null);
       return;
@@ -81,7 +88,7 @@ export class PadNav {
     const cur = this.cur as HTMLElement;
 
     if (hit(4) || hit(5)) this.turnTab(els, hit(5) ? 1 : -1);
-    else if (hit(0) && this.quiet <= 0) this.press(cur);
+    else if (hit(0)) this.press(cur);
 
     const dir = this.direction(st);
     if (dir !== this.dir) {
@@ -91,11 +98,6 @@ export class PadNav {
     } else if (dir && (this.wait -= dt) <= 0) {
       this.wait = REPEAT_S;
       this.move(dir, els);
-    }
-
-    if (Math.abs(st.ry) > 0.25) {
-      const box = this.scroller(cur) ?? els.map((e) => this.scroller(e)).find(Boolean);
-      if (box) box.scrollTop += st.ry * SCROLL_PX * dt;
     }
   }
 
@@ -125,6 +127,23 @@ export class PadNav {
       if (top && (e.contains(top) || top.contains(e) || this.scroller(e))) out.push(e);
     }
     return out;
+  }
+
+  /** The box around the frame scrolls first; when it cannot go further (or there is none) every other one on the page does. */
+  private scroll(root: Element, by: number, on: boolean): void {
+    if (!on) return;
+    const push = (e: HTMLElement): boolean => {
+      const at = e.scrollTop;
+      e.scrollTop += by;
+      return Math.abs(e.scrollTop - at) > 0.01;
+    };
+    const own = this.cur ? this.scroller(this.cur) : null;
+    if (own && push(own)) return;
+    for (const e of root.querySelectorAll<HTMLElement>('*')) if (e !== own && this.scrolls(e)) push(e);
+  }
+
+  private scrolls(e: HTMLElement): boolean {
+    return e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY);
   }
 
   /** Where to start: what lies closest to the last spot (the page was redrawn), or the page's main button. */
@@ -210,7 +229,7 @@ export class PadNav {
 
   private scroller(e: Element): HTMLElement | null {
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
-      if (p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+      if (this.scrolls(p)) return p;
     }
     return null;
   }

@@ -223,6 +223,9 @@ export function createHud(root: HTMLElement, deps: HudDeps): IHud {
     openChat(): void {
       if (visible && !paused) chat.open();
     },
+    closeChat(): void {
+      chat.close();
+    },
     setEmoteWheel(open: boolean): void {
       wheel.set(open && visible && !paused, !paused);
     },

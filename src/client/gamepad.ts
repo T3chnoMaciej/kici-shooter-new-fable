@@ -88,6 +88,11 @@ export interface PadDeps {
   settings(): Settings;
   /** True while the pad should walk over buttons instead of moving the cat. */
   ui(): boolean;
+  /** The chat has the keyboard: the pad can only put it away. */
+  chat(): boolean;
+  closeChat(): void;
+  /** The pad takes over from the thumbs: whatever they latched (crouch, scope, scoreboard) must let go. */
+  takeOver(): void;
   alive(): boolean;
   /** Circle or options outside a fight. */
   back(): void;
@@ -109,9 +114,11 @@ export class Pad {
   private readonly held: (ActionId | '')[] = new Array<ActionId | ''>(PAD_BUTTONS).fill('');
   private index = -1;
   private active = false;
-  private wasUi = true;
+  private mode: 'play' | 'ui' | 'chat' = 'ui';
   private crouched = false;
   private rimT = 0;
+  /** The left stick pointed at a dance: it walks again only after it has been let go. */
+  private parked = false;
 
   constructor(deps: PadDeps) {
     this.d = deps;
@@ -140,9 +147,9 @@ export class Pad {
       return;
     }
     const st = readPad(gp, this.cur);
-    const ui = this.d.ui();
-    if (ui !== this.wasUi) {
-      this.wasUi = ui;
+    const mode = this.d.chat() ? 'chat' : this.d.ui() ? 'ui' : 'play';
+    if (mode !== this.mode) {
+      this.mode = mode;
       this.letGo();
       this.nav.reset();
     }
@@ -151,10 +158,10 @@ export class Pad {
     if (!this.active) {
       // the press that wakes the pad up does nothing else: the player has not seen the frame on the buttons yet
       if (pressed || Math.hypot(st.lx, st.ly) > 0.6 || Math.hypot(st.rx, st.ry) > 0.6) this.setActive(true);
-    } else {
-      if (ui) this.menus(st, dt);
-      else this.play(st, dt);
-    }
+    } else if (mode === 'play') this.play(st, dt);
+    else if (mode === 'ui') this.menus(st, dt);
+    else if ((st.down[1] && !this.prev[1]) || (st.down[PAD_OPTIONS] && !this.prev[PAD_OPTIONS])) this.d.closeChat();
+    if (pressed) this.d.input.onGesture?.(); // Chrome lets a pad button start the sound
     for (let i = 0; i < PAD_BUTTONS; i++) this.prev[i] = st.down[i];
   }
 
@@ -195,6 +202,7 @@ export class Pad {
     if (on === this.active) return;
     this.active = on;
     setPadActive(on);
+    if (on) this.d.takeOver();
     this.letGo();
     this.nav.reset();
   }
@@ -204,13 +212,16 @@ export class Pad {
     this.held.fill('');
     this.crouched = false;
     this.rimT = 0;
+    this.parked = false;
     this.d.input.releasePad();
   }
 
   private menus(st: PadState, dt: number): void {
     const hit = (i: number): boolean => st.down[i] && !this.prev[i];
-    if (hit(1) || hit(PAD_OPTIONS)) this.d.back();
-    else this.nav.update(st, hit, dt);
+    // the last frag often comes in the middle of a jump or a crouch: those thumbs press nothing on the result page
+    const quiet = this.nav.settle(dt);
+    if (!quiet && (hit(1) || hit(PAD_OPTIONS))) this.d.back();
+    else this.nav.update(st, (i) => !quiet && hit(i), dt);
   }
 
   private setCrouch(on: boolean): void {
@@ -242,11 +253,15 @@ export class Pad {
 
     const move = stickPush(st.lx, st.ly);
     const lm = Math.hypot(st.lx, st.ly) || 1;
-    input.padX = (st.lx / lm) * move;
-    input.padZ = (-st.ly / lm) * move;
+    const wheel = input.isDown('emoteWheel');
+    if (wheel && move > 0) this.parked = true;
+    else if (move <= 0) this.parked = false;
+    const walk = this.parked ? 0 : move;
+    input.padX = (st.lx / lm) * walk;
+    input.padZ = (-st.ly / lm) * walk;
 
     const aim = stickPush(st.rx, st.ry);
-    if (input.isDown('emoteWheel')) {
+    if (wheel) {
       const useR = aim >= move;
       this.d.wheel(useR ? st.rx : st.lx, useR ? st.ry : st.ly);
       return;

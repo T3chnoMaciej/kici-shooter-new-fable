@@ -251,7 +251,7 @@ export function seedGuns(classKills: Partial<Record<ClassId, number>> | undefine
 export const levelOf = (p: GunProfile, id: WeaponId): number => gunLevel(p.guns[id] ?? 0).level;
 
 /** Attachments unlocked after level `from` up to `to`; each goes on at once when its slot is empty. */
-function unlock(p: GunProfile, id: WeaponId, from: number, to: number): GunMod[] {
+export function unlockGun(p: GunProfile, id: WeaponId, from: number, to: number): GunMod[] {
   const fresh = (GUN_TRACKS[id] ?? []).filter((u) => u.level > from && u.level <= to).map((u) => u.mod);
   for (const m of fresh) {
     const on = p.gear[id] ?? [];
@@ -262,7 +262,7 @@ function unlock(p: GunProfile, id: WeaponId, from: number, to: number): GunMod[]
 
 /** First run after the update: the guns come with everything the old frags pay for. */
 export function outfitGuns(p: GunProfile): void {
-  for (const id of GUN_IDS) unlock(p, id, 1, levelOf(p, id));
+  for (const id of GUN_IDS) unlockGun(p, id, 1, levelOf(p, id));
 }
 
 /** Puts an attachment on (whatever was in that slot comes off) or takes it off. */
@@ -301,7 +301,7 @@ export function earnGunXp(p: GunProfile, gained: NonNullable<MatchResult['you']>
     const before = levelOf(p, id);
     p.guns[id] = (p.guns[id] ?? 0) + xp;
     const after = levelOf(p, id);
-    out.push({ weapon: id, xp, before, after, mods: unlock(p, id, before, after) });
+    out.push({ weapon: id, xp, before, after, mods: unlockGun(p, id, before, after) });
   }
   return out.sort((a, b) => b.xp - a.xp);
 }

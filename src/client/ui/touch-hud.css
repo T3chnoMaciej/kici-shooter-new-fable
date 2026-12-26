@@ -365,7 +365,19 @@ html.is-touch.is-pad .kt {
 html.is-touch.is-pad .kh :is(.kh-ab-key, .kh-slot-key) {
   display: inline-block;
 }
-/* the exit and pause buttons stand left and right of it */
+/* the exit and pause buttons stand left and right of it, and the moral was on the page before */
 html.is-touch .kh-vote-sum {
   max-width: calc(100% - var(--el) - var(--er) - 260px);
+}
+html.is-touch .kh-vote-moral {
+  display: none;
+}
+/* above the exit and pause buttons, and never wider than the phone */
+html.is-touch .kh-lvlup {
+  bottom: calc(max(var(--sab), 6px) + 46px);
+}
+html.is-touch .kh-lvlup-unlocks {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px;
 }

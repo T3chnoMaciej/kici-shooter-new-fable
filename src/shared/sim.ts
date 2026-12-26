@@ -532,7 +532,9 @@ export class GameSim implements IGameSim {
     const p = this.byId[id];
     if (!p || !kits) return;
     p.kits = kits;
-    if (this.onStartingLine(p)) this.swapInPlace(p);
+    const [primary, sidearm] = CLASSES[p.core.classId].loadout;
+    const fits = (kits[primary] ?? '') === p.core.kits?.[SLOT.PRIMARY] && (kits[sidearm] ?? '') === p.core.kits?.[SLOT.SIDEARM];
+    if (!fits && this.onStartingLine(p)) this.swapInPlace(p);
   }
 
   /** Warmup, or fresh from a respawn without having touched anything: the cat may still be swapped in place. */

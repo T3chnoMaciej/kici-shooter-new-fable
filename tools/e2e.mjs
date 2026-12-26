@@ -224,6 +224,8 @@ const want = async (page, expr, what) => {
 async function voteExit() {
   const page = await newPhone('vote', 'autostart=1&map=pokoj&bots=3&lang=pl&time=3&frags=50');
   await waitFor(page, `${PHASE} === "end"`, 40000, 'vote: end phase');
+  await page.touchscreen.tap(80, 372); // a thumb that was still walking
+  await want(page, `${GAME}.running && !${GAME}.paused`, 'vote: a thumb from the fight pressed "quit"');
   await page.waitForTimeout(6000);
   await shot(page, 'phone-end');
   await waitFor(page, `${PHASE} === "vote"`, 20000, 'vote: vote phase');
@@ -275,6 +277,12 @@ async function gamepad() {
   await pad('press(5)');
   await page.waitForTimeout(300);
   await shot(page, 'pad-settings');
+  await page.evaluate('window.__kici.menus.go("howto")');
+  await page.waitForTimeout(300);
+  await pad('stick("r", 0, 1)');
+  await page.waitForTimeout(300);
+  await want(page, '!!document.querySelector(".ksm-hlines").scrollTop', 'pad: the right stick does not scroll the how-to page');
+  await pad('stick("r", 0, 0)');
   await page.evaluate('window.__kici.menus.back()');
 
   await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 14, fragLimit: 50 })');
@@ -302,7 +310,11 @@ async function gamepad() {
   await pad('stick("r", 0, -1)');
   await shot(page, 'pad-wheel');
   await pad('stick("r", 0, 0)');
+  await pad('stick("l", 1, 0)'); // third face, by the left stick, still tilted when the button goes up
   await pad('free(12)');
+  await page.waitForTimeout(250);
+  await want(page, `${me}.core.emote === window.__kici.profile.wheel[2] || !${me}.alive`, 'pad: a dance picked with the left stick does not start');
+  await pad('stick("l", 0, 0)');
   await pad('press(9)');
   await want(page, `${GAME}.paused`, 'pad: options does not pause');
   await page.waitForTimeout(200);

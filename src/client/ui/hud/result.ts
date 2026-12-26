@@ -341,7 +341,9 @@ export function createResult(ctx: HudCtx, isTyping: () => boolean): ResultScreen
       }
     }
     if (xp.xmas) renderXmas(xp.xmas);
-    voteSum.textContent = tr(map.moral) + '   ' + t('hud.res.sum', xp.total, level) + (xp.guns?.[0] ? '  \u00b7  ' + t('hud.res.gun.xp', tr(WEAPONS[xp.guns[0].weapon].name), xp.guns[0].after) : '') + (xp.xmas ? '  \u00b7  ' + t('hud.xmas.sum', xp.xmas.bombki) : '');
+    const sum = t('hud.res.sum', xp.total, level) + (xp.guns?.[0] ? '  \u00b7  ' + t('hud.res.gun.xp', tr(WEAPONS[xp.guns[0].weapon].name), xp.guns[0].after) : '') + (xp.xmas ? '  \u00b7  ' + t('hud.xmas.sum', xp.xmas.bombki) : '');
+    voteSum.textContent = '';
+    add(voteSum, h('span', 'kh-vote-moral', tr(map.moral) + '   '), h('span', '', sum));
   }
 
   function relabel(): void {

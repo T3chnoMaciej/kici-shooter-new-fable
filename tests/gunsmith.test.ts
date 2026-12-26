@@ -239,6 +239,32 @@ describe('guns in the profile', () => {
     expect(pc.gear.miauk47).not.toContain('kapsel');
   });
 
+  it('level-ups on both devices keep both attachments, a level only the sum reaches brings its own', async () => {
+    const server = { copy: null as unknown };
+    const [pc, phone] = [defaultProfile(), defaultProfile()];
+    const [syncPc, syncPhone] = [device(server, pc), device(server, phone)];
+    await syncPc();
+    await syncPhone();
+    earnGunXp(pc, { laser: 200, psik: 100 });
+    earnGunXp(phone, { miauk47: 200, psik: 100 });
+    await syncPc();
+    await syncPhone();
+    await syncPc();
+    for (const p of [pc, phone]) expect(kitsOf(p)).toEqual({ laser: '2.lapki', miauk47: '2.rolka', psik: '2.rolka' });
+  });
+
+  it('an old app that overwrites the account does not take the gun levels away', async () => {
+    const server = { copy: null as unknown };
+    const p = { ...defaultProfile(), xp: 900, classKills: { psotka: 50 }, guns: { miauk47: 1400, psik: 600 }, gear: { miauk47: ['rolka'] } };
+    const sync = device(server, p);
+    await sync();
+    const { guns: _g, gear: _e, ...old } = structuredClone(server.copy) as Profile;
+    server.copy = { ...old, xp: 1000 };
+    await sync();
+    expect([p.xp, p.guns, p.gear]).toEqual([1000, { miauk47: 1400, psik: 600 }, { miauk47: ['rolka'] }]);
+    expect((server.copy as Profile).guns).toEqual(p.guns);
+  });
+
   it('an account from before gun levels gets its levels exactly once', async () => {
     const { guns: _g, gear: _e, ...old } = { ...defaultProfile(), xp: 5000, classKills: { psotka: 50 } };
     const server = { copy: old as unknown };

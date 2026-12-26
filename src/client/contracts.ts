@@ -485,6 +485,7 @@ export interface IHud {
   /** Open / close widgets driven by input.ts. */
   setScoreboard(open: boolean): void;
   openChat(): void;
+  closeChat(): void;
   setEmoteWheel(open: boolean): void;
   /** Gamepad: points at a wheel slot with a stick (-1..1, y down). */
   aimEmoteWheel(x: number, y: number): void;
