@@ -10,7 +10,7 @@
 import type { CollisionWorld } from '../../shared/api';
 import { buildCollisionWorld } from '../../shared/collision';
 import { DT, GAME_VERSION, INTERP_DELAY_S, SNAPSHOT_EVERY, STEP_HEIGHT, TICK_RATE } from '../../shared/constants';
-import { WEAPONS } from '../../shared/defs';
+import { tunedWeapon, type Kits } from '../../shared/gunsmith';
 import { getMap } from '../../shared/maps';
 import { lerpAngle, r2 } from '../../shared/math';
 import { copyPlayerCore, createPlayerCore, eyePosition, newStepOutput, resetStepOutput, stepPlayer } from '../../shared/player-step';
@@ -249,6 +249,10 @@ export class GameClient implements IGameClient {
     this.send({ t: 'cosmetics', cosmetics: { hat: c.hat, skin: c.skin, title: c.title } });
   }
 
+  setKits(kits: Kits): void {
+    this.send({ t: 'kits', kits });
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -398,7 +402,7 @@ export class GameClient implements IGameClient {
     const fires = out.fires;
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
-      const def = WEAPONS[f.weapon];
+      const def = tunedWeapon(f.weapon, c.kits?.[f.slot]);
       if (!def) continue;
       const o = f.origin;
       const ends: V3[] = [];

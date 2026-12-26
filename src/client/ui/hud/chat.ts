@@ -3,6 +3,7 @@ import { EMOTES, type ClassId, type EmoteId, type L10n } from '../../../shared/t
 import { CHAT_MAX_LEN } from '../../../shared/constants';
 import { EMOTE_NAMES } from '../../../shared/progression';
 import { t, tr } from '../../i18n';
+import { padActive } from '../../pad-labels';
 import { isTouch } from '../../platform';
 import { add, classInk, h, ico, type HudCtx } from './dom';
 import { EMOTE_ICONS } from './icons';
@@ -178,6 +179,8 @@ export interface EmoteWheel {
   el: HTMLElement;
   /** Opens the wheel, or closes it; `pick` = fire the selected emote on close. */
   set(open: boolean, pick: boolean): void;
+  /** Gamepad stick, -1..1. Letting it spring back keeps the choice until the button is released. */
+  aim(x: number, y: number): void;
   relabel(): void;
   readonly isOpen: boolean;
 }
@@ -228,13 +231,24 @@ export function createEmoteWheel(ctx: HudCtx): EmoteWheel {
 
   function relabel(): void {
     hubTitle.textContent = t('hud.emote.title');
-    hubHint.textContent = t(isTouch ? 'hud.emote.hint.touch' : 'hud.emote.hint');
+    hubHint.textContent = t(padActive() ? 'hud.emote.hint.pad' : isTouch ? 'hud.emote.hint.touch' : 'hud.emote.hint');
     for (let i = 0; i < 8; i++) if (slots[i].id) slots[i].name.textContent = tr(EMOTE_NAMES[slots[i].id as EmoteId]);
   }
 
   function onMove(e: MouseEvent): void {
     ax += e.movementX || 0;
     ay += e.movementY || 0;
+    point();
+  }
+
+  function aim(x: number, y: number): void {
+    if (!isOpen || Math.hypot(x, y) < 0.5) return;
+    ax = x * PTR_MAX;
+    ay = y * PTR_MAX;
+    point();
+  }
+
+  function point(): void {
     const len = Math.hypot(ax, ay);
     if (len > PTR_MAX) {
       ax *= PTR_MAX / len;
@@ -282,6 +296,7 @@ export function createEmoteWheel(ctx: HudCtx): EmoteWheel {
   return {
     el,
     set,
+    aim,
     relabel,
     get isOpen(): boolean {
       return isOpen;

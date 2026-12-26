@@ -2,12 +2,13 @@
 /**
  * Kici-Shooter 67 - headless end-to-end smoke test (software WebGL).
  *
- *   npm run build && node tools/e2e.mjs [--scenario=offline|online|menus|all] [--maps=pokoj,kuchnia] [--out=dir] [--base=http://host:port] [--seconds=14]
+ *   npm run build && node tools/e2e.mjs [--scenario=offline|online|menus|phone|all] [--maps=pokoj,kuchnia] [--out=dir] [--base=http://host:port] [--seconds=14]
  *
  * offline: for each map, autostart a bot match, drive the local player (aim at nearest enemy, run, shoot),
  *          take first-person + third-person screenshots, collect console errors and renderer stats.
  * online:  starts the dedicated server, connects two browser pages through quick play, checks they see each other.
  * menus:   screenshots of the main menu.
+ * phone:   leaving through the map vote, then a pretend PS5 pad: menus, guns, a fight, the vote, unplugging.
  * Exit code 1 if any page error / console error occurred or a check failed.
  */
 import { spawn } from 'node:child_process';
@@ -183,6 +184,146 @@ async function online() {
   await b.context().close();
 }
 
+/** A pretend DualSense: window.__pad.press(0) / .hold(7) / .free(7) / .stick('l', x, y). */
+const FAKE_PAD = () => {
+  const buttons = Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 };
+  let here = false;
+  navigator.getGamepads = () => [here ? pad : null, null, null, null];
+  const set = (i, on) => Object.assign(buttons[i], { pressed: on, value: on ? 1 : 0 });
+  const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+  window.__pad = {
+    async plug() { here = true; window.dispatchEvent(new Event('gamepadconnected')); await this.press(16); },
+    unplug() { here = false; },
+    hold: async (i) => { set(i, true); await frames(3); },
+    free: async (i) => { set(i, false); await frames(3); },
+    async press(i) { await this.hold(i); await this.free(i); },
+    stick: async (side, x, y) => { const o = side === 'l' ? 0 : 2; pad.axes[o] = x; pad.axes[o + 1] = y; await frames(3); },
+  };
+};
+const GAME = 'window.__kici.game';
+const PHASE = `(${GAME}.client ? ${GAME}.client.view.match.phase : '')`;
+
+async function newPhone(tag, query, init) {
+  const ctx = await browser.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on('console', (m) => m.type() === 'error' && !/GPU stall|GL Driver Message|favicon/.test(m.text()) && fail(`[${tag}] console.error: ${m.text()}`));
+  page.on('pageerror', (e) => fail(`[${tag}] pageerror: ${e.message}\n${e.stack ?? ''}`));
+  await page.addInitScript(FAKE_PAD);
+  if (init) await page.addInitScript(init);
+  await page.goto(`${base}/?touch=1&q=low&${query}`, { waitUntil: 'load' });
+  await waitFor(page, 'window.__ready === true', 15000, `${tag} ready`);
+  return page;
+}
+const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png') });
+const want = async (page, expr, what) => {
+  if (!(await page.evaluate(expr))) fail(what);
+};
+
+/** The way out of the result page and the map vote, by finger; settings left open while the next map starts. */
+async function voteExit() {
+  const page = await newPhone('vote', 'autostart=1&map=pokoj&bots=3&lang=pl&time=3&frags=50');
+  await waitFor(page, `${PHASE} === "end"`, 40000, 'vote: end phase');
+  await page.waitForTimeout(6000);
+  await shot(page, 'phone-end');
+  await waitFor(page, `${PHASE} === "vote"`, 20000, 'vote: vote phase');
+  await page.waitForTimeout(500);
+  await shot(page, 'phone-vote');
+  await page.locator('.kh-endbar .kh-btn-blue').tap();
+  await want(page, `${GAME}.paused && !document.querySelector('.kh-pause').classList.contains('kh-off')`, 'vote: the pause card did not open');
+  await shot(page, 'phone-vote-pause');
+  await page.locator('.kh-pause .kh-btn-blue').tap(); // settings stay open over the map change
+  await want(page, 'window.__kici.menus.visible', 'vote: settings did not open');
+  await waitFor(page, `${PHASE} === "warmup" || ${PHASE} === "live"`, 30000, 'vote: next map');
+  await page.waitForTimeout(4000);
+  await page.locator('.kh-pause .kh-btn-go').tap();
+  await page.waitForTimeout(300);
+  await want(page, 'window.__kici.input.enabled', 'vote: no controls on the next map after settings were open during the vote');
+  await waitFor(page, `${PHASE} === "vote"`, 60000, 'vote: second vote');
+  await page.locator('.kh-endbar .kh-btn-quit').tap();
+  await waitFor(page, `!${GAME}.running && !!document.querySelector('[data-screen="main"]')`, 5000, 'vote: back in the main menu');
+  await page.context().close();
+}
+
+/** PS5 pad on a phone: menus, guns, a fight, the vote, unplugging. */
+async function gamepad() {
+  const page = await newPhone('pad', 'lang=pl', () => {
+    if (!localStorage.getItem('kici67.profile.v1')) localStorage.setItem('kici67.profile.v1', JSON.stringify({ seenHowTo: true, classKills: { psotka: 100 } }));
+  });
+  const pad = (code) => page.evaluate(`window.__pad.${code}`);
+  await pad('plug()');
+  await want(page, 'document.documentElement.classList.contains("is-pad")', 'pad: not recognised');
+  await page.waitForTimeout(400);
+  await want(page, '!!document.querySelector("[data-pad-focus]")', 'pad: nothing is focused in the main menu');
+  await shot(page, 'pad-menu');
+  const gun = await page.evaluate('window.__kici.profile.gear.miauk47');
+  if (!gun || !gun.includes('rolka')) fail('pad: old frags did not unlock attachments');
+  // cats screen, guns tab, all by pad
+  await page.evaluate('window.__kici.menus.go("cats")');
+  await page.waitForTimeout(300);
+  await pad('press(5)');
+  await page.waitForTimeout(300);
+  await want(page, '!!document.querySelector(".ksm-gunmod")', 'pad: R1 did not turn to the guns tab');
+  await shot(page, 'pad-guns');
+  for (let i = 0; i < 3; i++) await pad('press(13)');
+  await shot(page, 'pad-guns-focus');
+  await pad('press(1)');
+  await waitFor(page, '!!document.querySelector(\'[data-screen="main"]\')', 3000, 'pad: circle goes back');
+  await page.evaluate('window.__kici.menus.go("settings")');
+  await page.waitForTimeout(300);
+  await pad('press(5)');
+  await pad('press(5)');
+  await page.waitForTimeout(300);
+  await shot(page, 'pad-settings');
+  await page.evaluate('window.__kici.menus.back()');
+
+  await page.evaluate('window.__kici.startOffline({ mapId: "karton", bots: 4, botLevel: "kociak", matchS: 14, fragLimit: 50 })');
+  await waitFor(page, `${PHASE} === "live" && !window.__kici.menus.visible && ${GAME}.client.view.local.alive`, 40000, 'pad: live');
+  const me = `${GAME}.client.view.local`;
+  const before = await page.evaluate(`({ x: ${me}.core.pos.x, z: ${me}.core.pos.z, yaw: window.__kici.input.yaw })`);
+  await pad('stick("l", 0, -1)');
+  await pad('stick("r", 0.9, 0)');
+  await pad('hold(7)');
+  await page.waitForTimeout(700);
+  await shot(page, 'pad-fight');
+  const after = await page.evaluate(`({ x: ${me}.core.pos.x, z: ${me}.core.pos.z, yaw: window.__kici.input.yaw, ammo: ${me}.core.ammo[0] })`);
+  await pad('free(7)');
+  await pad('stick("l", 0, 0)');
+  await pad('stick("r", 0, 0)');
+  if (Math.hypot(after.x - before.x, after.z - before.z) < 0.5) fail('pad: the left stick does not move the cat');
+  if (!(after.yaw < before.yaw - 0.3)) fail('pad: the right stick does not turn right');
+  if (after.ammo >= 40) fail('pad: R2 does not fire');
+  await pad('hold(6)');
+  await page.waitForTimeout(400);
+  await shot(page, 'pad-sight');
+  await want(page, `${me}.core.zoom || !${me}.alive`, 'pad: L2 does not aim down the bottle cap sight');
+  await pad('free(6)');
+  await pad('hold(12)');
+  await pad('stick("r", 0, -1)');
+  await shot(page, 'pad-wheel');
+  await pad('stick("r", 0, 0)');
+  await pad('free(12)');
+  await pad('press(9)');
+  await want(page, `${GAME}.paused`, 'pad: options does not pause');
+  await page.waitForTimeout(200);
+  await shot(page, 'pad-pause');
+  await pad('press(0)');
+  await want(page, `!${GAME}.paused`, 'pad: cross does not resume');
+  await waitFor(page, `${PHASE} === "vote"`, 60000, 'pad: vote');
+  await page.waitForTimeout(1200);
+  await pad('press(15)');
+  await pad('press(0)');
+  await page.waitForTimeout(300);
+  await shot(page, 'pad-vote');
+  await want(page, '!!document.querySelector(".kh-cover.is-mine")', 'pad: cross does not vote');
+  await waitFor(page, `(${PHASE} === "warmup" || ${PHASE} === "live") && !window.__kici.menus.visible`, 40000, 'pad: next map');
+  await page.evaluate('window.__pad.unplug()');
+  await page.waitForTimeout(400);
+  await want(page, `${GAME}.paused && !document.documentElement.classList.contains("is-pad")`, 'pad: losing the pad should pause and bring the thumbs back');
+  await shot(page, 'pad-lost');
+  await page.context().close();
+}
+
 async function menus() {
   const page = await newPage('menus');
   await page.goto(`${base}/?lang=pl`, { waitUntil: 'load' });
@@ -199,6 +340,9 @@ async function menus() {
 
 try {
   if (scenario === 'menus' || scenario === 'all') await menus();
+  if (scenario === 'phone' || scenario === 'all') {
+    await Promise.all([voteExit(), gamepad()]);
+  }
   if (scenario === 'offline' || scenario === 'all') {
     const maps = (opt.maps ?? 'pokoj,kuchnia,plac,karton,kosmos').split(',');
     for (const m of maps) await offline(m);

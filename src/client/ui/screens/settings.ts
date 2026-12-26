@@ -3,15 +3,27 @@ import type { Lang } from '../../../shared/types';
 import type { Quality } from '../../contracts';
 import { registerStrings, setLang, t } from '../../i18n';
 import { isTouch } from '../../platform';
-import { DEFAULT_BINDINGS, type ActionId, type Settings } from '../../store';
+import { padButtonName } from '../../pad-labels';
+import { DEFAULT_BINDINGS, DEFAULT_PAD, type ActionId, type PadAction, type Settings } from '../../store';
 import { add, btn, classHead, clear, h, pageFrame, segmented, slider, svg, tabBar, toggle, type Child, type Screen, type ScreenCtx } from './common';
-import { ACTION_GROUPS, actionName, keyName } from './keys';
+import { ACTION_GROUPS, PAD_ACTIONS, actionName, keyName } from './keys';
+import { select } from './play';
 
 registerStrings({
   's.title': { pl: 'Ustawienia', en: 'Settings' },
   's.narr': { pl: 'Tu kotek kręci gałkami. Gałki nie gryzą.', en: 'Here the kitty turns the knobs. The knobs do not bite.' },
   's.tab.game': { pl: 'Gra', en: 'Game' },
   's.tab.controls': { pl: 'Sterowanie', en: 'Controls' },
+  's.tab.pad': { pl: 'Kontroler', en: 'Gamepad' },
+  's.pad.on': { pl: 'Kontroler działa. Lewa gałka chodzi, prawa patrzy, Options to pauza.', en: 'The controller works. Left stick walks, right stick looks, Options pauses.' },
+  's.pad.off': { pl: 'Kontroler PS5: przytrzymaj Create i PS, aż zamruga. Sparuj go w ustawieniach Bluetooth telefonu, wróć do gry i naciśnij dowolny przycisk.', en: 'PS5 controller: hold Create and PS until it blinks. Pair it in the Bluetooth settings of the phone, come back to the game and press any button.' },
+  's.pad.sens': { pl: 'Czułość gałki', en: 'Stick sensitivity' },
+  's.pad.assist': { pl: 'Pomoc w celowaniu', en: 'Aim assist' },
+  's.pad.assist.h': { pl: 'Gałka zwalnia na kotku. Celujesz dalej Ty.', en: 'The stick slows down on a kitty. You still do the aiming.' },
+  's.pad.rumble': { pl: 'Wibracje', en: 'Rumble' },
+  's.pad.rumble.h': { pl: 'Kontroler mruczy razem z kotkiem (jeśli telefon pozwala).', en: 'The controller purrs along (if the phone allows it).' },
+  's.pad.keys': { pl: 'Przyciski', en: 'Buttons' },
+  's.pad.reset': { pl: 'Przyciski wróciły na swoje miejsca.', en: 'The buttons are back where they belong.' },
   's.tab.gfx': { pl: 'Grafika', en: 'Graphics' },
   's.tab.audio': { pl: 'Dźwięk', en: 'Sound' },
   's.tab.cross': { pl: 'Celownik', en: 'Crosshair' },
@@ -82,9 +94,12 @@ registerStrings({
   's.xh.preview': { pl: 'Tak to będzie wyglądać. Kotek na obrazku nic nie podejrzewa.', en: 'This is how it will look. The kitty in the picture suspects nothing.' },
 });
 
-type NumKey = 'sensitivity' | 'zoomSensitivity' | 'fov' | 'renderScale' | 'master' | 'sfx' | 'music' | 'voice' | 'chaos';
-type BoolKey = 'invertY' | 'aimStick' | 'shadows' | 'outlines' | 'showFps' | 'thirdPerson' | 'viewBob';
-type TabId = 'game' | 'controls' | 'gfx' | 'audio' | 'cross';
+type NumKey = 'sensitivity' | 'zoomSensitivity' | 'fov' | 'renderScale' | 'master' | 'sfx' | 'music' | 'voice' | 'chaos' | 'padSens';
+type BoolKey = 'padInvertY' | 'padAssist' | 'padRumble' | 'invertY' | 'aimStick' | 'shadows' | 'outlines' | 'showFps' | 'thirdPerson' | 'viewBob';
+type TabId = 'game' | 'controls' | 'pad' | 'gfx' | 'audio' | 'cross';
+
+/** Buttons in the order hands find them. 9 (options) is always the pause, 16 (PS) belongs to the console... or the phone. */
+const PAD_ORDER = [7, 6, 5, 4, 0, 1, 2, 3, 12, 13, 14, 15, 10, 11, 8, 17];
 
 const XH_COLORS = ['#ffffff', '#ffd23f', '#59c46b', '#3fc1c0', '#ff7eb6', '#e8413c', '#ff8a3c', '#b388ff'];
 const pct = (v: number): string => Math.round(v * 100) + '%';
@@ -270,6 +285,48 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     );
   };
 
+  const paintPad = (): void => {
+    let on = false;
+    try {
+      on = Array.from(navigator.getGamepads?.() ?? []).some((g) => !!g && g.buttons.length >= 10);
+    } catch {
+      /* gamepads are blocked on this page */
+    }
+    const binds = h('div', { class: 'ksm-binds ksm-padbinds' });
+    for (const i of PAD_ORDER) {
+      const pick = select<PadAction>(
+        PAD_ACTIONS.map((a) => ({ value: a, label: actionName(a) })),
+        s.pad[i] ?? '',
+        padButtonName(i),
+        (a) => {
+          s.pad[i] = a;
+          apply();
+        },
+      );
+      binds.append(h('label', { class: 'ksm-bind' }, h('span', { class: 'ksm-padkey', text: padButtonName(i) }), pick));
+    }
+    const reset = btn(t('s.keys.reset'), {
+      cls: 'ksm-btn-sm',
+      color: 'var(--paper)',
+      onClick: () => {
+        s.pad = [...DEFAULT_PAD];
+        apply();
+        paint();
+        ctx.toast(t('s.pad.reset'));
+      },
+    });
+    add(
+      panel,
+      h('p', { class: 'ksm-book ksm-padstate' + (on ? ' is-on' : ''), text: t(on ? 's.pad.on' : 's.pad.off') }),
+      row(t('s.pad.sens'), '', num('padSens', t('s.pad.sens'), 0.3, 2.5, 0.05, (v) => v.toFixed(2) + 'x')),
+      row(t('s.pad.assist'), t('s.pad.assist.h'), flag('padAssist', t('s.pad.assist'))),
+      row(t('s.pad.rumble'), t('s.pad.rumble.h'), flag('padRumble', t('s.pad.rumble'))),
+      row(t('s.invert'), t('s.invert.h'), flag('padInvertY', t('s.invert'))),
+      h('div', { class: 'ksm-keys-head' }, h('div', { class: 'ksm-set-label' }, h('b', { text: t('s.pad.keys') })), reset),
+      binds,
+    );
+  };
+
   const paintGfx = (): void => {
     add(
       panel,
@@ -359,6 +416,7 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     panel.dataset.tab = tab;
     if (tab === 'game') paintGame();
     else if (tab === 'controls') paintControls();
+    else if (tab === 'pad') paintPad();
     else if (tab === 'gfx') paintGfx();
     else if (tab === 'audio') paintAudio();
     else paintCross();
@@ -368,6 +426,7 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
     [
       { id: 'game', label: t('s.tab.game'), color: 'var(--yellow)' },
       { id: 'controls', label: t('s.tab.controls'), color: 'var(--pink)' },
+      { id: 'pad', label: t('s.tab.pad'), color: 'var(--blue)' },
       { id: 'gfx', label: t('s.tab.gfx'), color: 'var(--teal)' },
       { id: 'audio', label: t('s.tab.audio'), color: 'var(--green)' },
       { id: 'cross', label: t('s.tab.cross'), color: 'var(--orange)' },

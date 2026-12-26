@@ -8,8 +8,8 @@
  * only count as a short tap: a thumb that starts aiming on top of them just aims.
  * All touches are handled on the HUD root (one listener set), so any number of fingers work together.
  */
-import { WEAPONS } from '../shared/defs';
-import type { EmoteId, WeaponId } from '../shared/types';
+import type { EmoteId } from '../shared/types';
+import { weaponInSlot } from '../shared/weapon-step';
 import type { WorldView } from './contracts';
 import type { EdgeAction, Input } from './input';
 import type { ActionId } from './store';
@@ -317,10 +317,12 @@ export function createTouch(hud: HTMLElement, deps: TouchDeps): TouchControls {
         if (lastPhase === 'end') release();
       }
       const core = local?.core;
-      const wid = local?.alive && core ? ((core.weapons[core.switchTo >= 0 ? core.switchTo : core.weapon] ?? '') as WeaponId | '') : '';
+      const slot = core ? (core.switchTo >= 0 ? core.switchTo : core.weapon) : 0;
+      // the kit counts too: a sight put on between two respawns brings the scope button
+      const wid = local?.alive && core?.weapons[slot] ? core.weapons[slot] + ' ' + (core.kits?.[slot] ?? '') : '';
       if (wid !== lastWeapon) {
         lastWeapon = wid;
-        const def = wid ? WEAPONS[wid] : null;
+        const def = wid && core ? weaponInSlot(core, slot) : null;
         const kind = !def ? '' : def.zoomFov > 0 ? 'scope' : def.spinUpS > 0 ? 'spin' : '';
         altToggle = kind === 'scope';
         for (const f of fingers.values()) if (f.action === 'alt') f.action = null;

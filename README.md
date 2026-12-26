@@ -27,6 +27,8 @@ After **every** kill the cat screams **"SIX SEVEN!"** and does the dance. Obviou
 - **Online multiplayer** - dedicated server with rooms, quick play, private rooms, chat, map voting,
   client-side prediction, and a global leaderboard. The desktop app can host a LAN game with one click.
 - **First and third person** (V), **eight dance emotes** (B), kill-cam, scoreboard, storybook narrator kill feed.
+- **Guns that grow** - every gun has its own 10 levels, earned by using it: less spread and recoil each time, plus
+  attachments to choose from (toilet roll barrel, rubber band grip, bottle cap sight...). Never more damage.
 - **Progression** - 67 levels, a suspiciously familiar rank ladder, unlockable hats, weapon skins, titles and emotes.
 - **Polish and English**, switchable in the menu.
 
@@ -89,6 +91,25 @@ npm run e2e          # headless browser smoke test of every arena + online play
 | Scoreboard | hold Tab |
 | Chat | Enter |
 | Pause | Esc |
+
+### PS5 controller (phone or computer)
+
+Hold **Create + PS** until the light blinks, pair the DualSense in the Bluetooth settings of the phone, open the game
+and press any button. The thumb buttons disappear until a finger touches the screen again. Xbox pads work too.
+
+| Action | Button |
+| --- | --- |
+| Move / look | left / right stick |
+| Fire / scope, sight, spin-up | R2 / L2 |
+| Jump / crouch (toggle) / reload | cross / circle / square |
+| Next weapon / last weapon | triangle / d-pad left |
+| Ability / herring / poop mine / cucumber | R1 / L1 / d-pad down / R3 |
+| Emote wheel (hold, point with a stick) / SIX SEVEN | d-pad up / L3 |
+| Camera / change cat / scoreboard | d-pad right / touchpad / Create |
+| Pause | Options |
+| Menus | d-pad or left stick, cross = select, circle = back, L1 R1 = tabs, right stick = scroll |
+
+Settings > Gamepad: button layout, stick sensitivity, aim assist, rumble, inverted Y axis.
 
 ## Performance
 

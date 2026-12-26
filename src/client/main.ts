@@ -6,6 +6,7 @@ import './app.css';
 import { MAP_IDS } from '../shared/maps';
 import { CLASS_IDS } from '../shared/defs';
 import { FRAG_LIMIT, MATCH_SECONDS, MAX_PLAYERS } from '../shared/constants';
+import { kitsOf } from '../shared/gunsmith';
 import { levelFromXp } from '../shared/progression';
 import { forceXmas } from '../shared/xmas';
 import type { ClassId, JoinInfo, LeaderboardEntry, RoomOptions } from '../shared/types';
@@ -13,6 +14,7 @@ import { createAudio } from './audio/audio';
 import type { IGameClient, ILobby, OfflineSetup } from './contracts';
 import { Engine } from './engine';
 import { Game } from './game';
+import { Pad } from './gamepad';
 import { registerStrings, setLang, t } from './i18n';
 import { Input } from './input';
 import { httpBase, loadToken, syncProfile } from './net/auth';
@@ -20,6 +22,7 @@ import { createProfileSync } from './net/profile-sync';
 import { connectOnline, createOfflineClient } from './net/game-client';
 import { defaultServerUrl, isTouch } from './platform';
 import { MenuBackdrop, mountCatPreview } from './preview';
+import { keepAwake } from './wake-lock';
 import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile, type Settings } from './store';
 import { createTouch } from './touch';
 import { createHud } from './ui/hud';
@@ -38,6 +41,8 @@ interface DesktopBridge {
 registerStrings({
   'app.disconnected': { pl: 'Połączenie z serwerem zostało przerwane. Kotek jest smutny.', en: 'Connection to the server was lost. Kitty is sad.' },
   'app.connectFail': { pl: 'Nie udało się połączyć z serwerem.', en: 'Could not connect to the server.' },
+  'app.pad.on': { pl: 'Kontroler podłączony. Kotek ma teraz dwie gałki.', en: 'Controller connected. Kitty has two sticks now.' },
+  'app.pad.off': { pl: 'Kontroler zniknął. Kotek sprawdza pod kanapą.', en: 'The controller is gone. Kitty looks under the sofa.' },
   'app.webgl': { pl: 'Ta przeglądarka nie obsługuje WebGL. Kotek nie może rysować.', en: 'This browser does not support WebGL. Kitty cannot draw.' },
 });
 
@@ -89,6 +94,7 @@ function boot(): void {
     classId: profile.classId,
     cosmetics: profile.cosmetics,
     level: levelFromXp(profile.xp).level,
+    kits: kitsOf(profile),
   });
 
   // eslint-disable-next-line prefer-const
@@ -198,6 +204,7 @@ function boot(): void {
     sendChat: (text) => game.client?.chat(text),
     vote: (idx) => game.client?.vote(idx),
     resume: () => game.setPaused(false),
+    pause: () => game.setPaused(true),
     openSettings: () => game.openSettings(),
     openCats: () => game.openCats(),
     quitToMenu: () => {
@@ -210,6 +217,26 @@ function boot(): void {
 
   const touch = isTouch ? createTouch(document.querySelector<HTMLElement>('#hud-root .kh')!, { input, openChat: () => hud.openChat(), wheel: () => profile.wheel, aimStick: () => settings.aimStick }) : null;
 
+  const pad = new Pad({
+    input,
+    settings: () => settings,
+    ui: () => !game.running || menus.visible || game.paused || game.ceremony,
+    alive: () => !!game.client?.view.local?.alive,
+    // out of a menu page, out of the pause; over the result page and the vote it opens the pause card
+    back: () => {
+      if (menus.visible) menus.back();
+      else if (game.running) game.setPaused(!game.paused);
+    },
+    wheel: (x, y) => hud.aimEmoteWheel(x, y),
+    assist: (dt) => game.assist(dt),
+    hover: () => audio.play('ui_hover', { volume: 0.5 }),
+    connected: () => menus.notify(t('app.pad.on')),
+    lost: () => {
+      menus.notify(t('app.pad.off'));
+      game.interrupt();
+    },
+  });
+
   game = new Game({
     engine,
     audio,
@@ -217,6 +244,7 @@ function boot(): void {
     menus,
     input,
     touch,
+    pad,
     getSettings: () => settings,
     getProfile: () => profile,
     saveProfile: (p) => {
@@ -236,6 +264,8 @@ function boot(): void {
     const dt = Math.min(0.1, Math.max(0.0001, (now - last) / 1000));
     last = now;
     engine.tick(dt);
+    pad.update(dt);
+    keepAwake(isTouch && game.running);
     audio.update(dt);
     if (game.running) game.frame(dt);
     else {
@@ -259,6 +289,7 @@ function boot(): void {
     },
     engine,
     input,
+    pad,
     audio,
     menus,
     hud,

@@ -6,6 +6,7 @@ import { DISHES, isEventItem, xmasActive } from '../../../shared/xmas';
 import { registerStrings, t, tr } from '../../i18n';
 import { isTouch } from '../../platform';
 import { CHECK, PADLOCK, PAW, STAR, STAR_EMPTY, add, classHead, clamp, clear, h, hex, mountPreview, pageFrame, svg, tabBar, type Screen, type ScreenCtx } from './common';
+import { paintGuns } from './guns';
 import { keyName } from './keys';
 import { select } from './play';
 import { BAUBLE, bombkiText, dishFor, wantDish } from './xmas';
@@ -15,6 +16,7 @@ registerStrings({
   'k.narr': { pl: 'Tu mieszka siedem kotków. Każdy kotek ma swoją zabawkę. Zabawki są groźne.', en: 'Seven kitties live here. Each kitty has a toy. The toys are dangerous.' },
   'k.narr.match': { pl: 'Nowy kotek wejdzie po odrodzeniu. Świeżo odrodzony wchodzi od razu.', en: 'The new kitty joins after your next respawn. Right after a respawn it joins at once.' },
   'k.tab.cat': { pl: 'Kotek', en: 'Kitty' },
+  'k.tab.guns': { pl: 'Broń', en: 'Guns' },
   'k.tab.hats': { pl: 'Czapki', en: 'Hats' },
   'k.tab.skins': { pl: 'Skórki', en: 'Skins' },
   'k.tab.titles': { pl: 'Tytuły', en: 'Titles' },
@@ -40,7 +42,7 @@ registerStrings({
   'k.wheel.pick': { pl: 'Pole {0} tańczy:', en: 'Slot {0} dances:' },
 });
 
-type TabId = 'cat' | 'hats' | 'skins' | 'titles' | 'wheel';
+type TabId = 'cat' | 'guns' | 'hats' | 'skins' | 'titles' | 'wheel';
 
 const SKIN_SWATCH: Record<SkinId, string> = {
   default: 'linear-gradient(135deg, #8f9bb3, #5a5066)',
@@ -62,7 +64,7 @@ const MAX_SPEED = Math.max(...CLASS_IDS.map((c) => CLASSES[c].speed));
 
 export function catsScreen(ctx: ScreenCtx): Screen {
   const { deps } = ctx;
-  const mem = ctx.mem as { tab?: TabId; slot?: number };
+  const mem = ctx.mem as { tab?: TabId; slot?: number; gun?: number };
   const level = ctx.level();
   const prof = ctx.profile;
   let tab: TabId = mem.tab ?? 'cat';
@@ -103,7 +105,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
       save();
       classBtns.forEach((x, k) => x.setAttribute('aria-checked', String(k === id)));
       paintPlate();
-      if (tab === 'cat') paintPanel(true);
+      if (tab === 'cat' || tab === 'guns') paintPanel(true);
     });
     classBtns.set(id, b);
     list.append(b);
@@ -280,6 +282,11 @@ export function catsScreen(ctx: ScreenCtx): Screen {
     clear(panel);
     const cos = prof().cosmetics;
     if (tab === 'cat') paintInfo();
+    else if (tab === 'guns')
+      paintGuns(ctx, panel, mem, () => {
+        save();
+        paintPanel(false);
+      });
     else if (tab === 'hats') {
       grid(
         t('k.hats.h'),
@@ -321,6 +328,7 @@ export function catsScreen(ctx: ScreenCtx): Screen {
   const bar = tabBar(
     [
       { id: 'cat', label: t('k.tab.cat'), color: 'var(--pink)' },
+      { id: 'guns', label: t('k.tab.guns'), color: 'var(--red)' },
       { id: 'hats', label: t('k.tab.hats'), color: 'var(--yellow)' },
       { id: 'skins', label: t('k.tab.skins'), color: 'var(--orange)' },
       { id: 'titles', label: t('k.tab.titles'), color: 'var(--teal)' },

@@ -17,7 +17,7 @@ import type { IViewModel, Quality, ViewModelInput } from '../contracts';
 import { canvasTexture, releaseOutlines } from './toon';
 import { caps, cyl, instantiate, Kit, sph, torus } from './weapon-kit';
 import type { Template } from './weapon-kit';
-import { createWeaponMesh } from './weapon-meshes';
+import { createWeaponMesh, sightLine } from './weapon-meshes';
 
 const VM_FOV = 72;
 const TAU = Math.PI * 2;
@@ -250,6 +250,9 @@ class ViewModel implements IViewModel {
   private classId: ClassId | '' = '';
   private shownId: WeaponId | '' = '';
   private shownSkin: SkinId = 'default';
+  private shownKit = '';
+  /** Looking through an attached sight: the gun moves to the middle. */
+  private adsB = 0;
   private cfg: ViewCfg | null = null;
   private def: WeaponDef | null = null;
   private mesh: THREE.Object3D | null = null;
@@ -397,17 +400,18 @@ class ViewModel implements IViewModel {
   }
 
   private getMesh(id: WeaponId, skin: SkinId, n: number): THREE.Object3D {
-    const key = `${id}|${skin}|${n}`;
+    const mods = this.shownKit.split('.').slice(1);
+    const key = `${id}|${skin}|${n}|${mods.join('.')}`;
     let o = this.meshes.get(key);
     if (!o) {
-      o = createWeaponMesh(id, skin, { outline: 0.55, halos: this.halos });
+      o = createWeaponMesh(id, skin, { outline: 0.55, halos: this.halos, mods });
       this.meshes.set(key, o);
     }
     return o;
   }
 
   /** Called at the bottom of the lower / raise move. */
-  private swap(id: WeaponId | '', skin: SkinId): void {
+  private swap(id: WeaponId | '', skin: SkinId, kit: string): void {
     if (this.mesh) this.gun.remove(this.mesh);
     if (this.meshL) this.gunL.remove(this.meshL);
     this.mesh = null;
@@ -418,6 +422,7 @@ class ViewModel implements IViewModel {
     this.animate = null;
     this.shownId = id;
     this.shownSkin = skin;
+    this.shownKit = kit;
     this.kick = 0;
     this.kickL = 0;
     this.fireT = 99;
@@ -459,10 +464,10 @@ class ViewModel implements IViewModel {
     if (input.classId !== this.classId) this.setClass(input.classId);
 
     // --- weapon switch: lower the old one, swap at the bottom, raise the new one ---
-    const mismatch = input.weapon !== this.shownId || (input.weapon !== '' && input.skin !== this.shownSkin);
+    const mismatch = input.weapon !== this.shownId || (input.weapon !== '' && (input.skin !== this.shownSkin || input.kit !== this.shownKit));
     if (mismatch) {
       this.lower = Math.min(1, this.lower + dt / LOWER_S);
-      if (this.lower >= 1) this.swap(input.weapon, input.skin);
+      if (this.lower >= 1) this.swap(input.weapon, input.skin, input.kit);
     } else if (this.shownId === '') this.lower = 1;
     else this.lower = Math.max(0, this.lower - dt / RAISE_S);
 
@@ -481,6 +486,10 @@ class ViewModel implements IViewModel {
     const db = this.danceB < 0.002 ? 0 : this.danceB;
     const wantZoom = input.zoom && def !== null && def.zoomFov > 0;
     this.zoomB += ((wantZoom ? 1 : 0) - this.zoomB) * damp(16, dt);
+    const sight = id && !wantZoom && input.zoom ? sightLine(id) : null;
+    this.adsB += ((sight !== null ? 1 : 0) - this.adsB) * damp(18, dt);
+    if (this.adsB < 0.002) this.adsB = 0;
+    const calm = 1 - 0.8 * this.adsB;
 
     const sp = Math.min(input.speed / 6.2, 1.5);
     this.bobAmp += ((input.onGround ? sp : 0) - this.bobAmp) * damp(9, dt);
@@ -506,8 +515,8 @@ class ViewModel implements IViewModel {
     const rig = this.rig;
     const bs = Math.sin(this.bobPhase);
     rig.position.set(
-      this.swayX + bs * 0.01 * this.bobAmp,
-      this.swayY + Math.sin(this.bobPhase * 2) * 0.006 * this.bobAmp + this.airY + this.dip + Math.sin(this.time * 1.7) * 0.0025,
+      (this.swayX + bs * 0.01 * this.bobAmp) * calm,
+      (this.swayY + Math.sin(this.bobPhase * 2) * 0.006 * this.bobAmp + this.airY + this.dip + Math.sin(this.time * 1.7) * 0.0025) * calm,
       0,
     );
     rig.rotation.set(this.swayY * 0.6 + this.dip * 0.8, this.swayX * 0.7, Math.sin(this.time * 1.1) * 0.005 + bs * 0.012 * this.bobAmp);
@@ -544,8 +553,16 @@ class ViewModel implements IViewModel {
     let py = cfg.pos[1] - drop * 0.42;
     let pz = cfg.pos[2];
     let rx = cfg.rot[0] - drop * 0.28;
-    const ry = cfg.rot[1];
+    let ry = cfg.rot[1];
     let rz = cfg.rot[2] + drop * 0.22;
+    if (this.adsB > 0 && id) {
+      const k = this.adsB;
+      const y = -(sightLine(id) ?? 0.13);
+      px += (0 - px) * k;
+      py += (y - drop * 0.42 - py) * k;
+      rx += (-drop * 0.28 - rx) * k;
+      ry += (0 - ry) * k;
+    }
 
     // --- reload ---
     const p = has && input.reloading && !mismatch ? clamp(input.reloadProgress, 0, 1) : 0;

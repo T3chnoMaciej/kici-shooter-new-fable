@@ -7,7 +7,8 @@
  */
 import { BTN, NUM_SLOTS, SLOT } from './types';
 import type { FireIntent, InputCmd, PlayerCore, StepOutput, Vec3, WeaponDef, WeaponId } from './types';
-import { WEAPONS, WEAPON_IDS } from './defs';
+import { WEAPON_IDS } from './defs';
+import { tunedWeapon } from './gunsmith';
 import { EYE_CROUCH_HEIGHT, EYE_HEIGHT, RUN_SPEED, TICK_RATE, secToTicks } from './constants';
 import { clamp, hash32 } from './math';
 
@@ -34,10 +35,10 @@ for (let i = 0; i < WEAPON_IDS.length; i++) WEAPON_INDEX[WEAPON_IDS[i]] = i;
 
 const recoilScratch: [number, number] = [0, 0];
 
-/** Definition of the weapon in `slot` (undefined for an empty slot). */
+/** Definition of the weapon in `slot` with its kit applied (undefined for an empty slot). */
 export function weaponInSlot(core: PlayerCore, slot: number): WeaponDef | undefined {
   const id = core.weapons[slot];
-  return id ? WEAPONS[id as WeaponId] : undefined;
+  return id ? tunedWeapon(id as WeaponId, core.kits?.[slot]) : undefined;
 }
 
 /** Definition of the weapon the player currently holds (undefined for an empty slot). */
@@ -99,13 +100,15 @@ export function shotRecoil(def: WeaponDef, shotIndex: number, seq: number, out: 
 export function currentSpread(core: PlayerCore): number {
   const def = activeWeapon(core);
   if (!def) return 0;
-  let s = core.zoom && def.zoomFov > 0 ? def.spreadBase * SCOPED_SPREAD_MUL : def.spreadBase;
+  const zoomed = core.zoom && def.zoomFov > 0;
+  let s = zoomed && def.zoomSpread === undefined ? def.spreadBase * SCOPED_SPREAD_MUL : def.spreadBase;
   const speed = Math.hypot(core.vel.x, core.vel.z);
   s += def.spreadMove * clamp(speed / RUN_SPEED, 0, 1);
   if (!core.onGround) s += def.spreadAir;
   const perShot = def.spreadPerShot * core.shots;
   s += perShot < def.spreadMax ? perShot : def.spreadMax;
   if (core.crouch > 0.5) s *= def.spreadCrouchMul;
+  if (zoomed && def.zoomSpread !== undefined) s *= def.zoomSpread;
   return s;
 }
 

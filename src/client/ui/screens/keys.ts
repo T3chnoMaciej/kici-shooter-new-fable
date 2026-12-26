@@ -1,6 +1,6 @@
 /** Kici-Shooter 67 - friendly names for KeyboardEvent.code / mouse button bindings + action labels. */
 import { registerStrings, t } from '../../i18n';
-import type { ActionId } from '../../store';
+import type { ActionId, PadAction } from '../../store';
 
 registerStrings({
   'key.Space': { pl: 'Spacja', en: 'Space' },
@@ -49,6 +49,8 @@ registerStrings({
   'act.slot5': { pl: 'Kupa-mina', en: 'Poop mine' },
   'act.slot6': { pl: 'Tęczowe Działo', en: 'Rainbow Cannon' },
   'act.lastWeapon': { pl: 'Poprzednia broń', en: 'Last weapon' },
+  'act.nextWeapon': { pl: 'Następna broń', en: 'Next weapon' },
+  'act.nothing': { pl: '- nic -', en: '- nothing -' },
   'act.emoteWheel': { pl: 'Koło tańców', en: 'Emote wheel' },
   'act.emote67': { pl: 'Taniec SIX SEVEN', en: 'SIX SEVEN dance' },
   'act.chat': { pl: 'Czat', en: 'Chat' },
@@ -87,9 +89,12 @@ export function keyName(code: string | undefined): string {
   return name === key ? code : name;
 }
 
-export function actionName(a: ActionId): string {
-  return t('act.' + a);
+export function actionName(a: PadAction): string {
+  return t('act.' + (a || 'nothing'));
 }
+
+/** What a gamepad button can be set to (sticks move and look, options pauses, a chat needs a keyboard). */
+export const PAD_ACTIONS: PadAction[] = ['fire', 'alt', 'jump', 'crouch', 'reload', 'ability', 'nextWeapon', 'lastWeapon', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'walk', 'emote67', 'emoteWheel', 'scoreboard', 'camera', 'cats', ''];
 
 export const ACTION_GROUPS: { id: string; actions: ActionId[] }[] = [
   { id: 'move', actions: ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk'] },

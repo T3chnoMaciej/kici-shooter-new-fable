@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { buildCollisionWorld } from '../shared/collision';
 import type { CollisionWorld } from '../shared/api';
 import { CLASSES, PICKUP_INFO, WEAPONS } from '../shared/defs';
+import { earnGunXp, kitsOf, type GunGain } from '../shared/gunsmith';
+import { activeWeapon } from '../shared/weapon-step';
 import { DANCE67_SECONDS, EYE_HEIGHT, RUN_SPEED } from '../shared/constants';
 import { levelFromXp, xpForMatch } from '../shared/progression';
 import { KF, PF, PW, SLOT, type EmoteId, type GameEvent, type MapDef, type MatchResult, type Vec3, type WeaponId } from '../shared/types';
@@ -19,6 +21,8 @@ import { createEntityRenderer } from './render/entities';
 import { buildMapScene } from './render/map-scene';
 import { releaseOutlines } from './render/toon';
 import { createViewModel } from './render/weapons';
+import { aimAssist, type AimHelp } from './aim-assist';
+import type { Pad } from './gamepad';
 import { isTouch } from './platform';
 import type { Profile, Settings } from './store';
 import type { TouchControls } from './touch';
@@ -31,6 +35,7 @@ export interface GameDeps {
   input: Input;
   /** On-screen controls (phones only). */
   touch: TouchControls | null;
+  pad: Pad;
   getSettings(): Settings;
   getProfile(): Profile;
   saveProfile(p: Profile): void;
@@ -134,6 +139,7 @@ export class Game {
     lookDY: 0,
     dance67: false,
     ammo: 0,
+    kit: '',
   };
   private readonly hudFrame: HudFrame;
 
@@ -237,6 +243,7 @@ export class Game {
 
   private onMapChange(map: MapDef): void {
     const { menus, hud, audio, input } = this.d;
+    menus.closeOverlay(); // cats / settings opened during the vote: keep what was picked, give the controls back
     this.resultShown = false;
     hud.reset();
     hud.hide();
@@ -308,10 +315,16 @@ export class Game {
     if (p) {
       this.d.touch?.release();
       this.d.input.unlock();
-    } else this.d.input.lock();
+    } else if (!this.ceremony) this.d.input.lock();
   }
 
-  /** Phone only: app sent to the background or turned upright. */
+  /** Result page or map vote: nobody shoots, the pointer stays free. */
+  get ceremony(): boolean {
+    const ph = this.matchPhase();
+    return ph === 'end' || ph === 'vote';
+  }
+
+  /** App sent to the background, phone turned upright, gamepad gone. */
   interrupt(): void {
     this.d.touch?.release();
     const ph = this.matchPhase();
@@ -323,7 +336,7 @@ export class Game {
     this.d.input.unlock();
     this.d.menus.openSettings(() => {
       this.overlayOpen = false;
-      if (this.client && !this.paused) this.d.input.lock();
+      if (this.client && !this.paused && !this.ceremony) this.d.input.lock();
     });
   }
 
@@ -339,10 +352,11 @@ export class Game {
       if (!c) return;
       if (changed) {
         const p = this.d.getProfile();
+        c.setKits(kitsOf(p)); // before the class: a cat swapped in place then comes with its own gun
         c.setClass(p.classId);
         c.setCosmetics(p.cosmetics);
       }
-      if (!this.paused) this.d.input.lock();
+      if (!this.paused && !this.ceremony) this.d.input.lock();
     });
   }
 
@@ -389,7 +403,7 @@ export class Game {
       if (want !== this.askedClass) c.setClass((this.askedClass = want));
     }
     const local0 = view.local;
-    input.zoomed = !!local0?.core.zoom;
+    input.zoomFov = local0?.core.zoom ? (activeWeapon(local0.core)?.zoomFov ?? 0) : 0;
     if (local0 && local0.alive) {
       // follow weapon switches forced by the sim (rainbow cannon pickup, last herring thrown...)
       const st = local0.core.switchTo;
@@ -422,9 +436,11 @@ export class Game {
     if (vm && local) {
       input.consumeLook(this.look);
       const core = local.core;
-      const def = core.weapons[core.weapon] ? WEAPONS[core.weapons[core.weapon] as WeaponId] : null;
+      const def = activeWeapon(core);
       const vi = this.vmIn;
-      vi.weapon = core.switchTo >= 0 ? core.weapons[core.switchTo] || '' : core.weapons[core.weapon] || '';
+      const held = core.switchTo >= 0 ? core.switchTo : core.weapon;
+      vi.weapon = core.weapons[held] || '';
+      vi.kit = core.kits?.[held] ?? '';
       vi.skin = this.d.getProfile().cosmetics.skin;
       vi.classId = core.classId;
       vi.speed = Math.hypot(core.vel.x, core.vel.z);
@@ -477,6 +493,16 @@ export class Game {
     const me = view.players.get(view.localId);
     return !!me && me.emote !== '';
   }
+
+  /** Gamepad helper: how close the crosshair is to a cat the player can see. */
+  readonly assist = (dt: number): AimHelp | null => {
+    const view = this.client?.view;
+    const local = view?.local;
+    if (!view || !local?.alive || !this.d.input.enabled) return null;
+    const def = activeWeapon(local.core);
+    if (!def || def.kind === 'throw' || def.kind === 'mine') return null;
+    return aimAssist(view, local.eye, this.d.input.yaw, this.d.input.pitch, this.visibleIds, dt);
+  };
 
   private usable(view: WorldView, slot: number): boolean {
     const core = view.local?.core;
@@ -774,8 +800,7 @@ export class Game {
       }
       cam.rotation.set(pitch, yaw, 0, 'YXZ');
       const core = local.core;
-      const wid = core.weapons[core.weapon];
-      if (core.zoom && wid) targetFov = WEAPONS[wid as WeaponId].zoomFov || s.fov;
+      if (core.zoom) targetFov = Math.min(s.fov, activeWeapon(core)?.zoomFov || s.fov);
       else {
         const sp = Math.hypot(core.vel.x, core.vel.z);
         if (sp > RUN_SPEED * 1.15) targetFov = s.fov + Math.min(12, (sp - RUN_SPEED * 1.15) * 1.6);
@@ -892,6 +917,7 @@ export class Game {
           this.lastFireT = this.time;
           this.heat = Math.min(1, this.heat + 0.03);
           audio.weaponFire(ev.w);
+          this.d.pad.rumble(def.damage * def.pellets > 60 ? 0.6 : 0.12, 0.35, 45);
         } else audio.weaponFire(ev.w, { pos: this.pos(ev.o) });
         if (def.kind === 'hitscan') {
           const n = ev.e.length;
@@ -930,6 +956,7 @@ export class Game {
           hud.flashDamage(ev.dmg, angle);
           audio.play('hurt', { volume: 0.7 });
           this.addShake(Math.min(0.5, ev.dmg / 80));
+          this.d.pad.rumble(Math.min(1, 0.3 + ev.dmg / 80), 0.3, 130);
           this.heat = Math.min(1, this.heat + 0.08);
         } else if (ev.by !== me) audio.play('impact', { pos: p, volume: 0.5 });
         break;
@@ -1139,6 +1166,7 @@ export class Game {
       if (ev.by !== me) fx.confetti({ x: this.v3.x, y: this.v3.y + 0.5, z: this.v3.z }, 14);
     }
     if (ev.by === me) {
+      this.d.pad.rumble(0.5, 0.9, 200);
       audio.voice('sixseven', { pitch });
       audio.play('kill');
       hud.hitMarker((ev.flags & KF.HEADSHOT) !== 0, true);
@@ -1182,6 +1210,7 @@ export class Game {
     let total = 0;
     let lines: { label: { pl: string; en: string }; xp: number }[] = [];
     let xmas: XmasResult | undefined;
+    let guns: GunGain[] = [];
     if (r.you) {
       const xp = xpForMatch(r.you, r.standings.length);
       total = xp.total;
@@ -1209,6 +1238,8 @@ export class Game {
       st.score += r.you.score;
       st.playS += Math.round(r.durationS);
       profile.classKills[profile.classId] = (profile.classKills[profile.classId] ?? 0) + r.you.kills;
+      guns = earnGunXp(profile, r.you.guns);
+      c.setKits(kitsOf(profile)); // the next map already starts with the better gun
     }
     r.standings.forEach((sEntry, i) => {
       const rec = profile.local[sEntry.name] ?? { name: sEntry.name, bot: sEntry.bot, kills: 0, deaths: 0, wins: 0, matches: 0, score: 0 };
@@ -1229,6 +1260,6 @@ export class Game {
     this.d.saveProfile(profile);
     const after = levelFromXp(profile.xp).level;
     this.d.input.unlock();
-    this.d.hud.showResult(r, { total, lines, levelBefore: before, levelAfter: after, xmas }, c.view.map);
+    this.d.hud.showResult(r, { total, lines, levelBefore: before, levelAfter: after, xmas, guns }, c.view.map);
   }
 }

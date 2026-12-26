@@ -7,6 +7,7 @@ import './fonts';
 import './menus.css';
 import './screens/screens.css';
 import './touch-menus.css';
+import { kitsOf } from '../../shared/gunsmith';
 import type { MapDef } from '../../shared/types';
 import type { IMenus, MenuDeps, SfxId } from '../contracts';
 import { onLangChange, registerStrings, setLang, t } from '../i18n';
@@ -26,6 +27,7 @@ registerStrings({
   'c.done': { pl: 'Gotowe', en: 'Done' },
   'c.retry': { pl: 'Jeszcze raz', en: 'Try again' },
   'c.oops': { pl: 'Ojej.', en: 'Uh-oh.' },
+  'c.padhint': { pl: '✕ wybierz   ○ wróć   L1 R1 zakładki', en: '✕ select   ○ back   L1 R1 tabs' },
   'c.psst': { pl: 'Psst!', en: 'Psst!' },
   'c.lvl': { pl: 'poz. {0}', en: 'lvl {0}' },
 });
@@ -52,7 +54,8 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
 
   const stage = h('div', { class: 'ksm-stage' });
   const toasts = h('div', { class: 'ksm-toasts', attrs: { 'aria-live': 'polite' } });
-  const el = h('div', { class: 'ksm' }, h('div', { class: 'ksm-dim' }), stage, toasts);
+  const padHint = h('div', { class: 'ksm-padhint' });
+  const el = h('div', { class: 'ksm' }, h('div', { class: 'ksm-dim' }), stage, toasts, padHint);
   // the page shell forces pointer-events on direct children of #menu-root: an inline style wins
   el.style.pointerEvents = 'none';
   root.append(el);
@@ -107,17 +110,22 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
     window.setTimeout(close, err ? 6700 : 4200);
   };
 
+  const closeOverlay = (animate: boolean): void => {
+    if (!overlay) return;
+    const o = overlay;
+    overlay = null;
+    drop(animate);
+    setOpen(false);
+    o.onClose();
+  };
+
   const back = (): void => {
     if (cur?.id === 'xmas' && fromCats) {
       show('cats', true);
       return;
     }
     if (overlay) {
-      const o = overlay;
-      overlay = null;
-      drop(true);
-      setOpen(false);
-      o.onClose();
+      closeOverlay(true);
       return;
     }
     if (!cur || cur.id === 'main') return;
@@ -138,6 +146,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
       level: () => profileLevel(deps.getProfile()),
     };
     const screen = FACTORIES[id](ctx);
+    padHint.textContent = t('c.padhint');
     cur = { id, screen };
     screen.el.dataset.screen = id;
     stage.append(screen.el);
@@ -288,7 +297,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
       clearLoading();
       const sig = (): string => {
         const p = deps.getProfile();
-        return p.classId + '|' + p.cosmetics.hat + '|' + p.cosmetics.skin + '|' + p.cosmetics.title;
+        return p.classId + '|' + p.cosmetics.hat + '|' + p.cosmetics.skin + '|' + p.cosmetics.title + '|' + JSON.stringify(kitsOf(p));
       };
       const before = sig();
       overlay = { onClose: () => onClose(sig() !== before) };
@@ -297,6 +306,17 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): MenusDev {
     showError(msg: string): void {
       deps.audio.play('ui_error');
       toast(msg, 'error');
+    },
+    notify(msg: string): void {
+      toast(msg);
+    },
+    closeOverlay(): void {
+      closeOverlay(false);
+    },
+    back(): void {
+      if (!open || !cur || (!overlay && cur.id === 'main')) return;
+      deps.audio.play('ui_back');
+      back();
     },
     get visible(): boolean {
       return open;

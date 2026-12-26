@@ -7,7 +7,8 @@
 import { BTN, NUM_SLOTS, SLOT } from './types';
 import type { ClassId, EmoteId, InputCmd, PlayerCore, StepOutput, Vec3, WeaponId } from './types';
 import type { CollisionWorld } from './api';
-import { CLASSES, WEAPONS } from './defs';
+import { CLASSES } from './defs';
+import { tunedWeapon, type Kits } from './gunsmith';
 import { EYE_CROUCH_HEIGHT, EYE_HEIGHT, secToTicks } from './constants';
 import { stepMovement } from './movement';
 import { stepWeapons } from './weapon-step';
@@ -33,12 +34,12 @@ export function emoteTicks(id: string): number {
 
 /**
  * Resets `core` to a freshly spawned cat of the given class (full loadout, standing at the origin).
- * Keeps the object identity (and its nested vectors / arrays when present).
+ * Keeps the object identity (and its nested vectors / arrays when present). `kits` = the player's tuned guns.
  */
-export function resetPlayerCore(core: PlayerCore, classId: ClassId): PlayerCore {
+export function resetPlayerCore(core: PlayerCore, classId: ClassId, kits?: Kits): PlayerCore {
   const cls = CLASSES[classId];
-  const primary = WEAPONS[cls.loadout[0]];
-  const sidearm = WEAPONS[cls.loadout[1]];
+  const primary = tunedWeapon(cls.loadout[0], kits?.[cls.loadout[0]]);
+  const sidearm = tunedWeapon(cls.loadout[1], kits?.[cls.loadout[1]]);
   core.classId = classId;
   if (core.pos) {
     core.pos.x = 0;
@@ -71,6 +72,7 @@ export function resetPlayerCore(core: PlayerCore, classId: ClassId): PlayerCore 
   if (!core.ammo) core.ammo = new Array<number>(NUM_SLOTS);
   if (!core.reserve) core.reserve = new Array<number>(NUM_SLOTS);
   if (!core.weapons) core.weapons = new Array<WeaponId | ''>(NUM_SLOTS);
+  if (!core.kits) core.kits = new Array<string>(NUM_SLOTS);
   core.ammo.length = NUM_SLOTS;
   core.reserve.length = NUM_SLOTS;
   core.weapons.length = NUM_SLOTS;
@@ -78,10 +80,13 @@ export function resetPlayerCore(core: PlayerCore, classId: ClassId): PlayerCore 
     core.ammo[i] = 0;
     core.reserve[i] = 0;
     core.weapons[i] = '';
+    core.kits[i] = '';
   }
   core.weapons[SLOT.PRIMARY] = cls.loadout[0];
   core.weapons[SLOT.SIDEARM] = cls.loadout[1];
   core.weapons[SLOT.MELEE] = cls.loadout[2];
+  core.kits[SLOT.PRIMARY] = kits?.[cls.loadout[0]] ?? '';
+  core.kits[SLOT.SIDEARM] = kits?.[cls.loadout[1]] ?? '';
   core.weapons[SLOT.FISH] = 'sledz';
   core.weapons[SLOT.MINE] = 'kupa';
   core.ammo[SLOT.PRIMARY] = primary.clip;
@@ -145,6 +150,7 @@ export function copyPlayerCore(dst: PlayerCore, src: PlayerCore): PlayerCore {
   if (!dst.ammo) dst.ammo = new Array<number>(NUM_SLOTS);
   if (!dst.reserve) dst.reserve = new Array<number>(NUM_SLOTS);
   if (!dst.weapons) dst.weapons = new Array<WeaponId | ''>(NUM_SLOTS);
+  if (!dst.kits) dst.kits = new Array<string>(NUM_SLOTS);
   dst.ammo.length = NUM_SLOTS;
   dst.reserve.length = NUM_SLOTS;
   dst.weapons.length = NUM_SLOTS;
@@ -152,6 +158,7 @@ export function copyPlayerCore(dst: PlayerCore, src: PlayerCore): PlayerCore {
     dst.ammo[i] = src.ammo[i] ?? 0;
     dst.reserve[i] = src.reserve[i] ?? 0;
     dst.weapons[i] = src.weapons[i] ?? '';
+    dst.kits[i] = src.kits?.[i] ?? '';
   }
   dst.reloadT = src.reloadT;
   dst.fireCd = src.fireCd;

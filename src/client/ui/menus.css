@@ -592,3 +592,27 @@
     animation-duration: 0.01s;
   }
 }
+
+/* -------------------------------------------------------------------- gamepad */
+html.is-pad [data-pad-focus] {
+  outline: 4px solid var(--blue) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 11px rgba(76, 143, 230, 0.35) !important;
+}
+.ksm-padhint {
+  display: none;
+}
+html.is-pad .ksm.is-open .ksm-padhint {
+  position: absolute;
+  right: max(var(--sar), calc(var(--u) * 1));
+  bottom: max(var(--sab), calc(var(--u) * 0.5));
+  z-index: 9;
+  display: block;
+  padding: 0.35em 0.9em 0.25em;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 99px;
+  font: 700 max(11px, 1.05em) / 1.2 var(--font-display);
+  opacity: 0.88;
+  pointer-events: none;
+}

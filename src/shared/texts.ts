@@ -1339,6 +1339,8 @@ export const LOADING_TIPS: L10n[] = seasonal(bank([
   ['Pierwszy chrupek z Miau-K 47 leci prosto. Potem ciągnij myszkę w dół.', 'The first kibble from the Meow-K 47 flies straight. After that, pull the mouse down.'],
   ['Stój, kiedy strzelasz. Biegaj, kiedy nie strzelasz. Proste.', 'Stand still when you shoot. Run when you do not. Simple.'],
   ['Shift to chodzenie na paluszkach. Cicho i celnie.', 'Shift means walking on tiptoe. Quiet and accurate.'],
+  ['Karabin uczy się razem z kotkiem. Im więcej fragów, tym prościej lecą chrupki.', 'The rifle learns together with the kitty. The more frags, the straighter the kibble flies.'],
+  ['Dodatki do broni leżą w zakładce Koty, na stronie Broń. Rolka po papierze to poważna lufa.', 'Gun attachments live under Cats, on the Guns page. A toilet roll tube is a serious barrel.'],
   ['Kupa-mina uzbraja się sekundę. Potem czeka. Kupy są cierpliwe.', 'A poop mine takes one second to arm. Then it waits. Poops are patient.'],
   ['Ogórek w plecy boli najbardziej. Zwłaszcza dumę.', 'A cucumber in the back hurts the most. Especially your pride.'],
   ['Śledź odbija się od ścian. Rzucaj za róg. Zatkaj nos.', 'The herring bounces off walls. Throw it around corners. Hold your nose.'],

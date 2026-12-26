@@ -9,6 +9,7 @@
  */
 import { CHAT_MAX_LEN, MAX_PLAYERS, NAME_MAX_LEN } from './constants';
 import { CLASS_IDS } from './defs';
+import { sanitizeKits } from './gunsmith';
 import { MAP_IDS } from './maps';
 import { HAT_NAMES, MAX_LEVEL, SKIN_NAMES, TITLES } from './progression';
 import { EMOTES } from './types';
@@ -98,6 +99,7 @@ export function sanitizeJoin(v: unknown): JoinInfo | null {
     classId: v.classId,
     cosmetics,
     level: clampInt(v.level, 1, MAX_LEVEL),
+    kits: sanitizeKits(v.kits),
   };
 }
 
@@ -232,6 +234,8 @@ export function validateClient(v: unknown): ClientMsg | null {
         const cosmetics = sanitizeCosmetics(v.cosmetics);
         return cosmetics ? { t: 'cosmetics', cosmetics } : null;
       }
+      case 'kits':
+        return { t: 'kits', kits: sanitizeKits(v.kits) };
       case 'ping': {
         if (!isNum(v.c)) return null;
         if (v.rtt !== undefined && !isNum(v.rtt)) return null;

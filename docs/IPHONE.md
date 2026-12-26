@@ -39,6 +39,18 @@ The free Render server falls asleep: the first login after a quiet hour can take
 
 Vercel deploys on every push when the project is linked to the repository, or by hand with `npx vercel --prod`.
 
+## PS5 controller over Bluetooth
+
+iOS and Android pair a DualSense like any Bluetooth device; Safari, home-screen apps and Chrome then expose it through
+the Gamepad API with the standard layout. The browser shows a pad only after a button was pressed on the open page.
+
+- `src/client/gamepad.ts` reads the pad once per frame and feeds the same `Input` as keyboard and touch.
+- `src/client/pad-nav.ts` walks over whatever buttons are on the screen, so new screens need nothing special.
+- `src/client/aim-assist.ts` is the thumbstick help (off in Settings > Gamepad). It never aims by itself.
+- `src/client/wake-lock.ts` keeps the screen on: a phone does not count pad buttons as activity.
+- Losing the pad (battery, Bluetooth) pauses the game and brings the thumb buttons back.
+- Android treats the DualSense touchpad as a mouse, so `platform.ts` does not trust the pointer media query alone.
+
 ## Test
 
 ```bash
@@ -47,7 +59,8 @@ npm run build && npm start     # then http://<your-ip>:6767 on a phone in the sa
 
 - On a computer: browser dev tools, device 874x402 with touch, or add `?touch=1` to the address.
 - The build Vercel makes: `VITE_KICI_SERVER=wss://kici-shooter-67.onrender.com/ws npx vite build --outDir /tmp/kici-vercel`.
-- Check on a real iPhone: both rotations, login, sound after the first tap, a match against bots, a match online.
+- `npm run e2e -- --scenario=phone` plays a phone match with a pretend DualSense.
+- Check on a real iPhone: a real DualSense (menus, a match, rumble, switching the pad off), both rotations, login, sound after the first tap, a match against bots, a match online.
 
 ## Phone and computer on one account
 
