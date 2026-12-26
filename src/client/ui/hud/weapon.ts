@@ -12,6 +12,8 @@ import { add, anim, bindLabel, h, ico, keyLabel, type HudCtx } from './dom';
 import { ABILITY_ICONS, WEAPON_ICONS } from './icons';
 
 const RING_C = 2 * Math.PI * 20;
+/** Buttons that use the slot at once (first two: the one that swaps the guns). */
+const QUICK = ['swapWeapon', 'swapWeapon', 'knife', 'throwFish', 'dropMine', ''] as const;
 const SLOT_ACTIONS = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'] as const;
 
 export interface WeaponWidget {
@@ -220,7 +222,7 @@ export function createWeapon(ctx: HudCtx): WeaponWidget {
         sl.icon.innerHTML = w ? WEAPON_ICONS[w as WeaponId] : '';
         sl.cnt = -1;
       }
-      const pad = padActive() ? padHint(s, SLOT_ACTIONS[i]) || ' ' : '';
+      const pad = padActive() ? padHint(s, SLOT_ACTIONS[i]) || padHint(s, QUICK[i]) || ' ' : '';
       const code = pad || (s.bindings[SLOT_ACTIONS[i]]?.[0] ?? '');
       if (code !== sl.keyTxt) {
         sl.keyTxt = code;

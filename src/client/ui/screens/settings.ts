@@ -3,7 +3,7 @@ import type { Lang } from '../../../shared/types';
 import type { Quality } from '../../contracts';
 import { registerStrings, setLang, t } from '../../i18n';
 import { isStandalone, isTouch } from '../../platform';
-import { padButtonName } from '../../pad-labels';
+import { padButtonName, padsReady } from '../../pad-labels';
 import { DEFAULT_BINDINGS, DEFAULT_PAD, type ActionId, type PadAction, type Settings } from '../../store';
 import { add, btn, classHead, clear, h, pageFrame, segmented, slider, svg, tabBar, toggle, type Child, type Screen, type ScreenCtx } from './common';
 import { ACTION_GROUPS, PAD_ACTIONS, actionName, keyName } from './keys';
@@ -19,6 +19,9 @@ registerStrings({
   's.pad.off': { pl: 'Gra nie widzi jeszcze kontrolera. Sparowany? Stuknij palcem w to pole, a potem naciśnij ✕ na kontrolerze (nie PS).', en: 'The game does not see a controller yet. Paired already? Tap this box with a finger, then press ✕ on the controller (not PS).' },
   's.pad.pair': { pl: 'Parowanie: przytrzymaj Create i PS, aż zamruga, i wybierz go w ustawieniach Bluetooth.', en: 'Pairing: hold Create and PS until it blinks, then pick it in the Bluetooth settings.' },
   's.pad.none': { pl: 'Ta przeglądarka nie oddaje grze kontrolerów. Na iPhonie wyłącza je na przykład Tryb blokady (Ustawienia > Prywatność i ochrona).', en: 'This browser gives the game no controllers. On an iPhone Lockdown Mode switches them off, for example (Settings > Privacy & Security).' },
+  's.pad.nudge': { pl: 'Dalej nic? Stuknij tutaj', en: 'Still nothing? Tap here' },
+  's.pad.nudge.do': { pl: 'Zamknij to okienko, stuknij palcem w grę i naciśnij ✕ na kontrolerze.', en: 'Close this window, tap the game with a finger and press ✕ on the controller.' },
+  's.pad.reload': { pl: 'Dalej nic? Wczytaj grę ponownie', en: 'Still nothing? Reload the game' },
   's.pad.diag': { pl: 'Dla mechanika: {0}', en: 'For the mechanic: {0}' },
   's.pad.sens': { pl: 'Czułość gałki', en: 'Stick sensitivity' },
   's.pad.assist': { pl: 'Pomoc w celowaniu', en: 'Aim assist' },
@@ -297,7 +300,7 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
       let pads: Gamepad[] = [];
       let api = typeof navigator.getGamepads === 'function' ? 'ok' : 'brak';
       try {
-        if (api === 'ok') pads = Array.from(navigator.getGamepads()).filter((g): g is Gamepad => !!g);
+        if (api === 'ok' && padsReady()) pads = Array.from(navigator.getGamepads()).filter((g): g is Gamepad => !!g);
       } catch (err) {
         api = err instanceof Error ? err.name : 'error';
       }
@@ -307,14 +310,36 @@ export function settingsScreen(ctx: ScreenCtx): Screen {
       const os = /OS (\d+[_.\d]*) like Mac|Version\/([\d.]+)|Android ([\d.]+)/.exec(navigator.userAgent)?.[0] ?? '?';
       const diag =
         (g || api !== 'ok' ? '' : t('s.pad.pair') + ' ') +
-        t('s.pad.diag', [`API ${api}`, `pady ${pads.length}`, ...pads.map((p) => `${p.id} / ${p.mapping || 'raw'} / ${p.buttons.length}+${p.axes.length}`), `fokus ${document.hasFocus() ? 1 : 0}`, isStandalone ? 'app' : 'www', os].join(', '));
+        t('s.pad.diag', [`API ${api}`, `start ${padsReady() ? 1 : 0}`, `pady ${pads.length}`, ...pads.map((p) => `${p.id} / ${p.mapping || 'raw'} / ${p.buttons.length}+${p.axes.length}`), `fokus ${document.hasFocus() ? 1 : 0}`, isStandalone ? 'app' : 'www', os, __BUILD__].join(', '));
       if (say.textContent !== text) say.textContent = text;
       if (more.textContent !== diag) more.textContent = diag;
       box.classList.toggle('is-on', !!g);
     };
     look();
     const timer = window.setInterval(() => (box.isConnected ? look() : window.clearInterval(timer)), 100);
-    return box;
+    // iOS looks for controllers again when the page gets the focus back: a system window takes it away for a moment.
+    // Second try: a fresh page, but a match would be lost, so only outside of one.
+    let nudged = false;
+    const again = btn(t('s.pad.nudge'), {
+      cls: 'ksm-btn-sm',
+      color: 'var(--paper)',
+      onClick: () => {
+        if (nudged && !ctx.overlay) {
+          location.reload();
+          return;
+        }
+        nudged = true;
+        window.alert(t('s.pad.nudge.do'));
+        if (!ctx.overlay) (again.lastElementChild ?? again).textContent = t('s.pad.reload');
+        again.hidden = true;
+      },
+    });
+    again.hidden = true;
+    const offer = window.setInterval(() => {
+      if (!box.isConnected) window.clearInterval(offer);
+      again.hidden = box.classList.contains('is-on');
+    }, 4000);
+    return h('div', { class: 'ksm-padbox' }, box, again);
   };
 
   const paintPad = (): void => {

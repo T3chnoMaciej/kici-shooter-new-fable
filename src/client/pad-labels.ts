@@ -7,6 +7,13 @@ registerStrings({ 'pad.touchpad': { pl: 'Panel dotykowy', en: 'Touchpad' } });
 const NAMES = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑', '↓', '←', '→', 'PS'];
 
 let active = false;
+let ready = false;
+
+/** True once the game may ask the browser for pads (iOS: after the first tap, see gamepad.ts). */
+export const padsReady = (): boolean => ready;
+export function setPadsReady(): void {
+  ready = true;
+}
 
 export const padActive = (): boolean => active;
 

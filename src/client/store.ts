@@ -10,14 +10,16 @@ import type { Quality } from './contracts';
 
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'walk' | 'sprint' | 'fire' | 'alt' | 'reload' | 'ability'
-  | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'lastWeapon' | 'emoteWheel' | 'emote67'
+  | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'lastWeapon' | 'swapWeapon' | 'throwFish' | 'dropMine' | 'knife' | 'emoteWheel' | 'emote67'
   | 'chat' | 'scoreboard' | 'camera' | 'cats' | 'pause';
 
 /** What a gamepad button may do: 'nextWeapon' stands in for the mouse wheel. '' = nothing. */
 export type PadAction = ActionId | 'nextWeapon' | '';
 
 /** Per button of the standard gamepad layout (gamepad.ts). Options (9) is always the pause. */
-export const DEFAULT_PAD: PadAction[] = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'sprint', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'emote67', '', 'cats'];
+export const DEFAULT_PAD: PadAction[] = ['jump', 'crouch', 'reload', 'swapWeapon', 'dropMine', 'throwFish', 'alt', 'fire', 'scoreboard', 'pause', 'sprint', 'knife', 'emoteWheel', 'emote67', 'slot6', 'ability', '', 'cats'];
+/** The defaults before (controls version 2). */
+const PAD_V2: PadAction[] = ['jump', 'crouch', 'reload', 'nextWeapon', 'slot4', 'ability', 'alt', 'fire', 'scoreboard', 'pause', 'sprint', 'slot3', 'emoteWheel', 'slot5', 'lastWeapon', 'emote67', '', 'cats'];
 
 /** KeyboardEvent.code values, or 'Mouse0' / 'Mouse1' / 'Mouse2'. */
 export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
@@ -36,10 +38,14 @@ export const DEFAULT_BINDINGS: Record<ActionId, string[]> = {
   slot1: ['Digit1'],
   slot2: ['Digit2'],
   slot3: ['Digit3'],
-  slot4: ['Digit4', 'KeyG'],
-  slot5: ['Digit5', 'KeyX'],
+  slot4: ['Digit4'],
+  slot5: ['Digit5'],
   slot6: ['Digit6'],
-  lastWeapon: ['KeyF'],
+  lastWeapon: [],
+  swapWeapon: ['KeyF'],
+  throwFish: ['KeyG'],
+  dropMine: ['KeyX'],
+  knife: ['Mouse1'],
   emoteWheel: ['KeyB'],
   emote67: ['KeyT'],
   chat: ['Enter', 'KeyY'],
@@ -228,10 +234,41 @@ function write(key: string, value: unknown): void {
   }
 }
 
-const CONTROLS_VERSION = 2;
+const CONTROLS_VERSION = 3;
+
+function upgradeControls(out: Settings, saved: Partial<Settings>): void {
+  if ((saved.controls ?? 1) < 2) bringSprint(out, saved);
+  bringQuickUse(out, saved);
+}
+
+/**
+ * Version 3: triangle swaps the two guns, L1 / R1 throw at once, R3 hits at once, the ability moves to the d-pad.
+ * Keys and buttons the player had changed stay what they are.
+ */
+function bringQuickUse(out: Settings, saved: Partial<Settings>): void {
+  const b = out.bindings;
+  const old = saved.bindings;
+  if (old) {
+    const take = (to: ActionId, from: ActionId, code: string): void => {
+      if (old[to]) return;
+      b[to] = b[from].includes(code) ? [code] : [];
+      b[from] = b[from].filter((c) => c !== code);
+    };
+    take('throwFish', 'slot4', 'KeyG');
+    take('dropMine', 'slot5', 'KeyX');
+    take('swapWeapon', 'lastWeapon', 'KeyF');
+    if (!old.knife && (Object.keys(b) as ActionId[]).some((a) => a !== 'knife' && b[a].includes('Mouse1'))) b.knife = [];
+  }
+  if (!Array.isArray(saved.pad)) return;
+  const mine = out.pad;
+  const next = mine.map((a, i) => (a === PAD_V2[i] ? DEFAULT_PAD[i] : a));
+  // never lose the ability because its new button was already taken
+  if (mine.includes('ability') && !next.includes('ability')) next[mine.indexOf('ability')] = 'ability';
+  out.pad = next;
+}
 
 /** Version 2 brought the sprint: it gets Shift and L3 from walking and the 67 dance, unless the player had moved those. */
-function upgradeControls(out: Settings, saved: Partial<Settings>): void {
+function bringSprint(out: Settings, saved: Partial<Settings>): void {
   const b = out.bindings;
   const old = saved.bindings;
   if (old && !old.sprint) {
